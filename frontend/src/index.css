@@ -1,10 +1,36 @@
-
-/* Global CSS for Connect.us */
-
 :root {
-  font-family: Arial, sans-serif;
-  color: #333333;
-  background-color: #f7f9f6;
+  --bg-page: #f7f5fc;
+  --bg-surface: #ffffff;
+  --bg-subtle: #f7f5fc;
+  --bg-purple-tint: #e8ddf8;
+  --bg-purple-soft: #f3eefb;
+
+  --border-color: #eae5f1;
+  --border-strong: #ddd5ea;
+
+  --purple-primary: #7654b5;
+  --purple-dark: #493276;
+  --purple-hero-start: #4b3178;
+  --purple-hero-end: #5d3f93;
+
+  --text-primary: #29243a;
+  --text-secondary: #60576f;
+  --text-muted: #858092;
+
+  --badge-danger-bg: #fdecec;
+  --badge-danger-text: #c94a4a;
+  --badge-warning-bg: #fef6e6;
+  --badge-warning-text: #b87a1e;
+  --badge-purple-bg: #efeaf8;
+  --badge-purple-text: #5d4196;
+
+  --shadow-card: 0 1px 2px rgba(41, 36, 58, 0.04);
+  --shadow-hover: 0 6px 16px rgba(118, 84, 181, 0.08);
+
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
+    sans-serif;
+  color: var(--text-primary);
+  background-color: var(--bg-page);
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
@@ -20,6 +46,8 @@
 body {
   min-width: 320px;
   min-height: 100vh;
+  background-color: var(--bg-page);
+  color: var(--text-primary);
 }
 
 button,
@@ -27,6 +55,12 @@ input,
 textarea,
 select {
   font: inherit;
+}
+
+button {
+  cursor: pointer;
+  background: none;
+  border: none;
 }
 
 a {
