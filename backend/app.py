@@ -1,10 +1,29 @@
 from flask import Flask
+from flask_cors import CORS
+from dotenv import load_dotenv
+
+from routes.auth_routes import auth_bp
+from routes.family_routes import family_bp
+from routes.emergency_routes import emergency_bp
+from routes.task_routes import tasks_bp
+from routes.purchase_routes import purchases_bp
+
+load_dotenv()
 
 app = Flask(__name__)
+CORS(app, resources={r"/api/*": {"origins": "*"}})
+
+app.register_blueprint(auth_bp)
+app.register_blueprint(family_bp)
+app.register_blueprint(emergency_bp)
+app.register_blueprint(tasks_bp)
+app.register_blueprint(purchases_bp)
+
 
 @app.route("/")
 def home():
     return "Connect.us Backend is Running!"
+
 
 if __name__ == "__main__":
     app.run(debug=True)

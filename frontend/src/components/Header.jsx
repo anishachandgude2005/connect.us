@@ -2,8 +2,21 @@ import { useEffect, useRef } from 'react';
 import '../styles/Header.css';
 import { BellIcon, ChevronDownIcon, MenuIcon, SearchIcon } from './Icons';
 
-export default function Header({ searchQuery, onSearchChange, onOpenSidebar }) {
+export default function Header({
+  searchQuery,
+  onSearchChange,
+  onOpenSidebar,
+  user,
+}) {
   const searchInputRef = useRef(null);
+  const fullName = user?.full_name || 'Anisha Chandgude';
+  const firstName = fullName.split(' ')[0];
+  const initials = fullName
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('');
 
   useEffect(() => {
     function handleKeyDown(event) {
@@ -28,7 +41,7 @@ export default function Header({ searchQuery, onSearchChange, onOpenSidebar }) {
           <MenuIcon size={20} />
         </button>
         <div>
-          <h1 className="topbar-greeting">Good morning, Anisha!</h1>
+          <h1 className="topbar-greeting">Good morning, {firstName}!</h1>
           <p className="topbar-subtitle">
             Here&apos;s what&apos;s happening with your family today.
           </p>
@@ -61,11 +74,11 @@ export default function Header({ searchQuery, onSearchChange, onOpenSidebar }) {
 
         <button type="button" className="profile-pill">
           <span className="profile-avatar" aria-hidden="true">
-            AC
+            {initials || 'U'}
           </span>
           <span className="profile-info">
-            <span className="profile-name">Anisha Chandgude</span>
-            <span className="profile-role">Family admin</span>
+            <span className="profile-name">{fullName}</span>
+            <span className="profile-role">{user?.role || 'Family admin'}</span>
           </span>
           <ChevronDownIcon className="profile-chevron" size={14} />
         </button>
