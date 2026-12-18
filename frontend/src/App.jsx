@@ -13,6 +13,7 @@ import EmergencyProfilesPage from './pages/EmergencyProfilesPage';
 import TasksPage from './pages/TasksPage';
 import PurchasesPage from './pages/PurchasesPage';
 import DocumentsPage from './pages/DocumentsPage';
+import AppliancesPage from './pages/AppliancesPage';
 import { apiRequest, getStoredToken, saveToken } from './api';
 import './App.css';
 
@@ -237,6 +238,8 @@ function App() {
             <PurchasesPage searchQuery={searchQuery} />
           ) : activeNav === 'documents' ? (
             <DocumentsPage searchQuery={searchQuery} />
+          ) : activeNav === 'appliances' ? (
+            <AppliancesPage searchQuery={searchQuery} />
           ) : (
             <section className="module-placeholder card">
               <span className="status-badge status-badge--purple">

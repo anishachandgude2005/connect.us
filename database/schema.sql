@@ -111,3 +111,22 @@ CREATE TABLE IF NOT EXISTS documents (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS appliances (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    family_id INT NOT NULL,
+    name VARCHAR(200) NOT NULL,
+    brand_model VARCHAR(150) DEFAULT '',
+    purchase_date DATE NULL,
+    warranty_end_date DATE NULL,
+    amc_end_date DATE NULL,
+    next_service_date DATE NULL,
+    service_interval_days INT NULL,
+    technician_name VARCHAR(120) DEFAULT '',
+    technician_phone VARCHAR(30) DEFAULT '',
+    notes TEXT,
+    created_by INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
+);

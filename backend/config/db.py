@@ -164,6 +164,24 @@ def _init_sqlite_tables(conn):
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
+
+        CREATE TABLE IF NOT EXISTS appliances (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            family_id INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            brand_model TEXT DEFAULT '',
+            purchase_date TEXT,
+            warranty_end_date TEXT,
+            amc_end_date TEXT,
+            next_service_date TEXT,
+            service_interval_days INTEGER,
+            technician_name TEXT DEFAULT '',
+            technician_phone TEXT DEFAULT '',
+            notes TEXT DEFAULT '',
+            created_by INTEGER NOT NULL,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
         """
     )
     conn.commit()
