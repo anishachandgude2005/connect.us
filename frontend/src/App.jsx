@@ -1,20 +1,21 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Sidebar from './components/Sidebar';
 import Header from './components/Header';
 import Dashboard from './pages/Dashboard';
+import LandingPage from './pages/LandingPage';
+import LoginPage from './pages/LoginPage';
+import SignupPage from './pages/SignupPage';
+import VerifyEmailPage from './pages/VerifyEmailPage';
+import FamilySetupPage from './pages/FamilySetupPage';
+import InviteFamilyPage from './pages/InviteFamilyPage';
+import FamilyMembersPage from './pages/FamilyMembersPage';
+import EmergencyProfilesPage from './pages/EmergencyProfilesPage';
+import TasksPage from './pages/TasksPage';
+import PurchasesPage from './pages/PurchasesPage';
+import { apiRequest, getStoredToken, saveToken } from './api';
 import './App.css';
 
 const MODULE_META = {
-  members: {
-    title: 'Family Members',
-    description:
-      'Manage your family workspace, invite members, and keep shared household roles organized.',
-  },
-  emergency: {
-    title: 'Emergency Profiles (ICE Hub)',
-    description:
-      'Quick-access blood types, allergies, regular medications, and emergency contacts for every member.',
-  },
   documents: {
     title: 'Document Vault & Expiry Engine',
     description:
@@ -25,20 +26,10 @@ const MODULE_META = {
     description:
       'Log household appliances, warranty end dates, AMC schedules, and service technician contacts.',
   },
-  purchases: {
-    title: 'Purchase Request Board',
-    description:
-      'Submit product links with priority levels and track requests from Requested to Delivered.',
-  },
   calendar: {
     title: 'Family Calendar',
     description:
       'View birthdays, festivals, family events, and auto-generated renewal or maintenance dates.',
-  },
-  tasks: {
-    title: 'Tasks',
-    description:
-      'Shared household checklist combining chores with auto-generated document and maintenance tasks.',
   },
   settings: {
     title: 'Settings',
@@ -53,9 +44,162 @@ const MODULE_META = {
 };
 
 function App() {
+  const [authScreen, setAuthScreen] = useState('landing');
+  const [user, setUser] = useState(null);
+  const [family, setFamily] = useState(null);
+  const [devCode, setDevCode] = useState('');
+  const [checkingSession, setCheckingSession] = useState(true);
+
   const [activeNav, setActiveNav] = useState('dashboard');
   const [searchQuery, setSearchQuery] = useState('');
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+
+  useEffect(() => {
+    async function restoreSession() {
+      const token = getStoredToken();
+      if (!token) {
+        setCheckingSession(false);
+        return;
+      }
+      try {
+        const data = await apiRequest('/auth/me');
+        setUser(data.user);
+        setFamily(data.family);
+        if (!data.user.is_verified) {
+          setAuthScreen('verify');
+        } else if (!data.user.family_id) {
+          setAuthScreen('family-setup');
+        } else {
+          setAuthScreen('app');
+        }
+      } catch {
+        saveToken('');
+      } finally {
+        setCheckingSession(false);
+      }
+    }
+    restoreSession();
+  }, []);
+
+  function handleAuthSuccess(data, remember = true) {
+    saveToken(data.token, remember);
+    setUser(data.user);
+    setFamily(data.family || null);
+    setDevCode(data.dev_verification_code || '');
+
+    if (!data.user.is_verified) {
+      setAuthScreen('verify');
+    } else if (!data.user.family_id) {
+      setAuthScreen('family-setup');
+    } else {
+      setActiveNav('dashboard');
+      setAuthScreen('app');
+    }
+  }
+
+  function handleVerified(updatedUser, updatedFamily) {
+    setUser(updatedUser);
+    setFamily(updatedFamily || null);
+    setDevCode('');
+    if (!updatedUser.family_id) {
+      setAuthScreen('family-setup');
+    } else {
+      setActiveNav('dashboard');
+      setAuthScreen('app');
+    }
+  }
+
+  function handleFamilyCreated(createdFamily) {
+    setFamily(createdFamily);
+    setUser((prev) =>
+      prev ? { ...prev, family_id: createdFamily.id, role: 'Family admin' } : prev
+    );
+    setAuthScreen('invite-family');
+  }
+
+  function handleFamilyJoined(joinedFamily) {
+    setFamily(joinedFamily);
+    setUser((prev) =>
+      prev ? { ...prev, family_id: joinedFamily.id, role: 'Member' } : prev
+    );
+    setActiveNav('dashboard');
+    setAuthScreen('app');
+  }
+
+  function handleLogout() {
+    saveToken('');
+    setUser(null);
+    setFamily(null);
+    setDevCode('');
+    setActiveNav('dashboard');
+    setAuthScreen('landing');
+  }
+
+  if (checkingSession) {
+    return (
+      <div className="public-shell" style={{ justifyContent: 'center', alignItems: 'center' }}>
+        <p style={{ color: 'var(--text-secondary)', fontSize: '14px' }}>
+          Loading Connect.us...
+        </p>
+      </div>
+    );
+  }
+
+  if (authScreen === 'landing') {
+    return <LandingPage onNavigate={setAuthScreen} />;
+  }
+
+  if (authScreen === 'login') {
+    return (
+      <LoginPage
+        onNavigate={setAuthScreen}
+        onAuthSuccess={handleAuthSuccess}
+      />
+    );
+  }
+
+  if (authScreen === 'signup') {
+    return (
+      <SignupPage
+        onNavigate={setAuthScreen}
+        onAuthSuccess={handleAuthSuccess}
+      />
+    );
+  }
+
+  if (authScreen === 'verify') {
+    return (
+      <VerifyEmailPage
+        user={user}
+        devCode={devCode}
+        onVerified={handleVerified}
+        onUserUpdated={setUser}
+        onDevCodeUpdate={setDevCode}
+      />
+    );
+  }
+
+  if (authScreen === 'family-setup') {
+    return (
+      <FamilySetupPage
+        onFamilyCreated={handleFamilyCreated}
+        onFamilyJoined={handleFamilyJoined}
+      />
+    );
+  }
+
+  if (authScreen === 'invite-family') {
+    return (
+      <InviteFamilyPage
+        family={family}
+        onFinish={(updatedFamily) => {
+          if (updatedFamily) setFamily(updatedFamily);
+          setActiveNav('dashboard');
+          setAuthScreen('app');
+        }}
+      />
+    );
+  }
 
   const activeModule = MODULE_META[activeNav];
 
@@ -66,6 +210,8 @@ function App() {
         onSelectNav={setActiveNav}
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
+        familyName={family?.name}
+        onLogout={handleLogout}
       />
 
       <div className="main-area">
@@ -73,6 +219,7 @@ function App() {
           searchQuery={searchQuery}
           onSearchChange={setSearchQuery}
           onOpenSidebar={() => setIsSidebarOpen(true)}
+          user={user}
         />
 
         <main className="main-content">
@@ -81,6 +228,17 @@ function App() {
               onNavigate={setActiveNav}
               searchQuery={searchQuery}
             />
+          ) : activeNav === 'members' ? (
+            <FamilyMembersPage
+              searchQuery={searchQuery}
+              onFamilyUpdated={setFamily}
+            />
+          ) : activeNav === 'emergency' ? (
+            <EmergencyProfilesPage searchQuery={searchQuery} />
+          ) : activeNav === 'tasks' ? (
+            <TasksPage searchQuery={searchQuery} />
+          ) : activeNav === 'purchases' ? (
+            <PurchasesPage searchQuery={searchQuery} />
           ) : (
             <section className="module-placeholder card">
               <span className="status-badge status-badge--purple">

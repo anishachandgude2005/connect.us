@@ -27,7 +27,14 @@ const WORKSPACE_ITEMS = [
   { id: 'tasks', label: 'Tasks', icon: CheckSquareIcon },
 ];
 
-export default function Sidebar({ activeNav, onSelectNav, isOpen, onClose }) {
+export default function Sidebar({
+  activeNav,
+  onSelectNav,
+  isOpen,
+  onClose,
+  familyName,
+  onLogout,
+}) {
   return (
     <>
       {isOpen && (
@@ -52,7 +59,9 @@ export default function Sidebar({ activeNav, onSelectNav, isOpen, onClose }) {
               <HomeIcon size={16} />
             </span>
             <span className="workspace-switcher-text">
-              <span className="workspace-switcher-title">Sharma Family</span>
+              <span className="workspace-switcher-title">
+                {familyName || 'Sharma Family'}
+              </span>
               <span className="workspace-switcher-sub">Family workspace</span>
             </span>
             <ChevronDownIcon className="workspace-switcher-chevron" size={14} />
@@ -108,7 +117,11 @@ export default function Sidebar({ activeNav, onSelectNav, isOpen, onClose }) {
             <HelpCircleIcon className="nav-item-icon" size={17} />
             <span className="nav-item-label">Help center</span>
           </button>
-          <button type="button" className="nav-item nav-item--logout">
+          <button
+            type="button"
+            className="nav-item nav-item--logout"
+            onClick={onLogout}
+          >
             <span className="nav-item-logout-spacer" />
             <span className="nav-item-label">Logout</span>
           </button>
