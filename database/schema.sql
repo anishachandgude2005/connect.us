@@ -95,3 +95,19 @@ CREATE TABLE IF NOT EXISTS purchase_requests (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS documents (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    family_id INT NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    category VARCHAR(60) NOT NULL DEFAULT 'Other',
+    owner_id INT NULL,
+    owner_name VARCHAR(120) DEFAULT '',
+    expiry_date DATE NULL,
+    cloud_link TEXT,
+    notes TEXT,
+    created_by INT NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
+);

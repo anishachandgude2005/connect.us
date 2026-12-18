@@ -12,15 +12,11 @@ import FamilyMembersPage from './pages/FamilyMembersPage';
 import EmergencyProfilesPage from './pages/EmergencyProfilesPage';
 import TasksPage from './pages/TasksPage';
 import PurchasesPage from './pages/PurchasesPage';
+import DocumentsPage from './pages/DocumentsPage';
 import { apiRequest, getStoredToken, saveToken } from './api';
 import './App.css';
 
 const MODULE_META = {
-  documents: {
-    title: 'Document Vault & Expiry Engine',
-    description:
-      'Track passports, insurance policies, ID cards, external cloud links, and automated renewal timelines.',
-  },
   appliances: {
     title: 'Appliances & Maintenance',
     description:
@@ -239,6 +235,8 @@ function App() {
             <TasksPage searchQuery={searchQuery} />
           ) : activeNav === 'purchases' ? (
             <PurchasesPage searchQuery={searchQuery} />
+          ) : activeNav === 'documents' ? (
+            <DocumentsPage searchQuery={searchQuery} />
           ) : (
             <section className="module-placeholder card">
               <span className="status-badge status-badge--purple">
