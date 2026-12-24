@@ -1,6 +1,7 @@
 from datetime import datetime
 from flask import Blueprint, request, jsonify, g
 from config.auth_utils import auth_required
+from config.db import INTEGRITY_ERRORS, is_unique_constraint_error
 from models.appliance_model import (
     create_appliance,
     delete_appliance,
@@ -52,7 +53,17 @@ def get_appliances():
     if not family_id:
         return jsonify({"appliances": []})
 
-    appliances = list_appliances(family_id)
+    try:
+        appliances = list_appliances(family_id)
+    except INTEGRITY_ERRORS as exc:
+        if not is_unique_constraint_error(exc):
+            raise
+        return (
+            jsonify(
+                {"error": "A matching maintenance schedule or task already exists."}
+            ),
+            409,
+        )
     return jsonify({"appliances": appliances})
 
 
@@ -68,7 +79,17 @@ def add_appliance():
     if err:
         return jsonify({"error": err}), 400
 
-    appliance = create_appliance(family_id, g.current_user["id"], data)
+    try:
+        appliance = create_appliance(family_id, g.current_user["id"], data)
+    except INTEGRITY_ERRORS as exc:
+        if not is_unique_constraint_error(exc):
+            raise
+        return (
+            jsonify(
+                {"error": "A matching maintenance schedule or task already exists."}
+            ),
+            409,
+        )
     return jsonify({"appliance": appliance}), 201
 
 
@@ -84,9 +105,19 @@ def edit_appliance(appliance_id):
     if err:
         return jsonify({"error": err}), 400
 
-    appliance = update_appliance(
-        family_id, appliance_id, g.current_user["id"], data
-    )
+    try:
+        appliance = update_appliance(
+            family_id, appliance_id, g.current_user["id"], data
+        )
+    except INTEGRITY_ERRORS as exc:
+        if not is_unique_constraint_error(exc):
+            raise
+        return (
+            jsonify(
+                {"error": "A matching maintenance schedule or task already exists."}
+            ),
+            409,
+        )
     if not appliance:
         return jsonify({"error": "Appliance not found."}), 404
     return jsonify({"appliance": appliance})
@@ -99,7 +130,10 @@ def remove_appliance(appliance_id):
     if not family_id:
         return jsonify({"error": "No active family workspace."}), 400
 
-    deleted = delete_appliance(family_id, appliance_id)
+    try:
+        deleted = delete_appliance(family_id, appliance_id)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 409
     if not deleted:
         return jsonify({"error": "Appliance not found."}), 404
     return jsonify({"message": "Appliance deleted."})

@@ -17,9 +17,24 @@ def list_tasks(family_id, status_filter=None):
         db.close()
 
 
-def create_task(family_id, created_by, data):
-    db = get_db()
+def create_task(family_id, created_by, data, maintenance_id=None, db=None):
+    owns_db = db is None
+    if owns_db:
+        db = get_db()
     try:
+        if maintenance_id is not None:
+            linked_maintenance = db.fetch_one(
+                """
+                SELECT mr.id
+                FROM maintenance_records mr
+                JOIN appliances a ON a.id = mr.appliance_id
+                WHERE mr.id = %s AND a.family_id = %s
+                """,
+                (maintenance_id, family_id),
+            )
+            if not linked_maintenance:
+                raise ValueError("Maintenance record does not belong to this family.")
+
         assigned_to = data.get("assigned_to") or None
         assigned_name = (data.get("assigned_name") or "").strip()
 
@@ -35,9 +50,9 @@ def create_task(family_id, created_by, data):
             """
             INSERT INTO tasks (
                 family_id, title, description, assigned_to, assigned_name,
-                created_by, status, priority, category, due_date
+                created_by, status, priority, category, due_date, maintenance_id
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             """,
             (
                 family_id,
@@ -50,15 +65,19 @@ def create_task(family_id, created_by, data):
                 data.get("priority", "Medium"),
                 data.get("category", "Household").strip() or "Household",
                 data.get("due_date") or None,
+                maintenance_id,
             ),
         )
         return db.fetch_one("SELECT * FROM tasks WHERE id = %s", (task_id,))
     finally:
-        db.close()
+        if owns_db:
+            db.close()
 
 
-def update_task(family_id, task_id, data):
-    db = get_db()
+def update_task(family_id, task_id, data, db=None):
+    owns_db = db is None
+    if owns_db:
+        db = get_db()
     try:
         existing = db.fetch_one(
             "SELECT * FROM tasks WHERE id = %s AND family_id = %s",
@@ -109,7 +128,8 @@ def update_task(family_id, task_id, data):
         )
         return db.fetch_one("SELECT * FROM tasks WHERE id = %s", (task_id,))
     finally:
-        db.close()
+        if owns_db:
+            db.close()
 
 
 def delete_task(family_id, task_id):

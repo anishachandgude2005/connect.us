@@ -1,6 +1,10 @@
 from datetime import date, datetime
 from config.db import get_db
 from models.task_model import create_task
+from models.maintenance_model import (
+    ensure_automatic_service_record,
+    ensure_due_maintenance_tasks,
+)
 
 REMINDER_THRESHOLD_DAYS = 30
 
@@ -125,6 +129,7 @@ def _ensure_appliance_task(db, family_id, created_by, appliance, task_type):
             "category": category,
             "due_date": due_date,
         },
+        db=db,
     )
 
 
@@ -135,50 +140,60 @@ def list_appliances(family_id):
             "SELECT * FROM appliances WHERE family_id = %s ORDER BY created_at DESC",
             (family_id,),
         )
-        return [_attach_statuses(row) for row in rows]
     finally:
         db.close()
+    appliances = [_attach_statuses(row) for row in rows]
+    for appliance in appliances:
+        ensure_automatic_service_record(
+            family_id, appliance.get("created_by"), appliance
+        )
+    ensure_due_maintenance_tasks(family_id)
+    return appliances
 
 
 def create_appliance(family_id, created_by, data):
     db = get_db()
     try:
-        interval = data.get("service_interval_days")
-        interval_val = int(interval) if interval not in (None, "") else None
+        with db.transaction():
+            interval = data.get("service_interval_days")
+            interval_val = int(interval) if interval not in (None, "") else None
 
-        appliance_id = db.execute(
-            """
-            INSERT INTO appliances (
-                family_id, name, brand_model, purchase_date,
-                warranty_end_date, amc_end_date, next_service_date,
-                service_interval_days, technician_name, technician_phone,
-                notes, created_by
+            appliance_id = db.execute(
+                """
+                INSERT INTO appliances (
+                    family_id, name, brand_model, purchase_date,
+                    warranty_end_date, amc_end_date, next_service_date,
+                    service_interval_days, technician_name, technician_phone,
+                    notes, created_by
+                )
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    family_id,
+                    data["name"].strip(),
+                    (data.get("brand_model") or "").strip(),
+                    (data.get("purchase_date") or "").strip() or None,
+                    (data.get("warranty_end_date") or "").strip() or None,
+                    (data.get("amc_end_date") or "").strip() or None,
+                    (data.get("next_service_date") or "").strip() or None,
+                    interval_val,
+                    (data.get("technician_name") or "").strip(),
+                    (data.get("technician_phone") or "").strip(),
+                    (data.get("notes") or "").strip(),
+                    created_by,
+                ),
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-            """,
-            (
-                family_id,
-                data["name"].strip(),
-                (data.get("brand_model") or "").strip(),
-                (data.get("purchase_date") or "").strip() or None,
-                (data.get("warranty_end_date") or "").strip() or None,
-                (data.get("amc_end_date") or "").strip() or None,
-                (data.get("next_service_date") or "").strip() or None,
-                interval_val,
-                (data.get("technician_name") or "").strip(),
-                (data.get("technician_phone") or "").strip(),
-                (data.get("notes") or "").strip(),
-                created_by,
-            ),
-        )
-        row = db.fetch_one(
-            "SELECT * FROM appliances WHERE id = %s AND family_id = %s",
-            (appliance_id, family_id),
-        )
-        appliance = _attach_statuses(row)
-        _ensure_appliance_task(db, family_id, created_by, appliance, "service")
-        _ensure_appliance_task(db, family_id, created_by, appliance, "amc")
-        return appliance
+            row = db.fetch_one(
+                "SELECT * FROM appliances WHERE id = %s AND family_id = %s",
+                (appliance_id, family_id),
+            )
+            appliance = _attach_statuses(row)
+            ensure_automatic_service_record(
+                family_id, created_by, appliance, db=db
+            )
+            _ensure_appliance_task(db, family_id, created_by, appliance, "service")
+            _ensure_appliance_task(db, family_id, created_by, appliance, "amc")
+            return appliance
     finally:
         db.close()
 
@@ -186,96 +201,104 @@ def create_appliance(family_id, created_by, data):
 def update_appliance(family_id, appliance_id, updated_by, data):
     db = get_db()
     try:
-        existing = db.fetch_one(
-            "SELECT * FROM appliances WHERE id = %s AND family_id = %s",
-            (appliance_id, family_id),
-        )
-        if not existing:
-            return None
-
-        name = (data.get("name") if "name" in data else existing["name"]).strip()
-        brand_model = (
-            (data.get("brand_model") or "").strip()
-            if "brand_model" in data
-            else existing["brand_model"]
-        )
-        purchase_date = (
-            (data.get("purchase_date") or "").strip() or None
-            if "purchase_date" in data
-            else existing["purchase_date"]
-        )
-        warranty_end_date = (
-            (data.get("warranty_end_date") or "").strip() or None
-            if "warranty_end_date" in data
-            else existing["warranty_end_date"]
-        )
-        amc_end_date = (
-            (data.get("amc_end_date") or "").strip() or None
-            if "amc_end_date" in data
-            else existing["amc_end_date"]
-        )
-        next_service_date = (
-            (data.get("next_service_date") or "").strip() or None
-            if "next_service_date" in data
-            else existing["next_service_date"]
-        )
-        if "service_interval_days" in data:
-            raw_int = data.get("service_interval_days")
-            service_interval_days = int(raw_int) if raw_int not in (None, "") else None
-        else:
-            service_interval_days = existing["service_interval_days"]
-
-        technician_name = (
-            (data.get("technician_name") or "").strip()
-            if "technician_name" in data
-            else existing["technician_name"]
-        )
-        technician_phone = (
-            (data.get("technician_phone") or "").strip()
-            if "technician_phone" in data
-            else existing["technician_phone"]
-        )
-        notes = (
-            (data.get("notes") or "").strip()
-            if "notes" in data
-            else existing["notes"]
-        )
-
-        db.execute(
-            """
-            UPDATE appliances
-            SET name = %s, brand_model = %s, purchase_date = %s,
-                warranty_end_date = %s, amc_end_date = %s,
-                next_service_date = %s, service_interval_days = %s,
-                technician_name = %s, technician_phone = %s, notes = %s,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = %s AND family_id = %s
-            """,
-            (
-                name,
-                brand_model,
-                purchase_date,
-                warranty_end_date,
-                amc_end_date,
-                next_service_date,
-                service_interval_days,
-                technician_name,
-                technician_phone,
-                notes,
-                appliance_id,
-                family_id,
-            ),
-        )
-        row = db.fetch_one(
-            "SELECT * FROM appliances WHERE id = %s AND family_id = %s",
-            (appliance_id, family_id),
-        )
-        appliance = _attach_statuses(row)
-        _ensure_appliance_task(db, family_id, updated_by, appliance, "service")
-        _ensure_appliance_task(db, family_id, updated_by, appliance, "amc")
-        return appliance
+        with db.transaction():
+            return _update_appliance_in_transaction(
+                db, family_id, appliance_id, updated_by, data
+            )
     finally:
         db.close()
+
+
+def _update_appliance_in_transaction(db, family_id, appliance_id, updated_by, data):
+    existing = db.fetch_one(
+        "SELECT * FROM appliances WHERE id = %s AND family_id = %s",
+        (appliance_id, family_id),
+    )
+    if not existing:
+        return None
+
+    name = (data.get("name") if "name" in data else existing["name"]).strip()
+    brand_model = (
+        (data.get("brand_model") or "").strip()
+        if "brand_model" in data
+        else existing["brand_model"]
+    )
+    purchase_date = (
+        (data.get("purchase_date") or "").strip() or None
+        if "purchase_date" in data
+        else existing["purchase_date"]
+    )
+    warranty_end_date = (
+        (data.get("warranty_end_date") or "").strip() or None
+        if "warranty_end_date" in data
+        else existing["warranty_end_date"]
+    )
+    amc_end_date = (
+        (data.get("amc_end_date") or "").strip() or None
+        if "amc_end_date" in data
+        else existing["amc_end_date"]
+    )
+    next_service_date = (
+        (data.get("next_service_date") or "").strip() or None
+        if "next_service_date" in data
+        else existing["next_service_date"]
+    )
+    if "service_interval_days" in data:
+        raw_int = data.get("service_interval_days")
+        service_interval_days = int(raw_int) if raw_int not in (None, "") else None
+    else:
+        service_interval_days = existing["service_interval_days"]
+
+    technician_name = (
+        (data.get("technician_name") or "").strip()
+        if "technician_name" in data
+        else existing["technician_name"]
+    )
+    technician_phone = (
+        (data.get("technician_phone") or "").strip()
+        if "technician_phone" in data
+        else existing["technician_phone"]
+    )
+    notes = (
+        (data.get("notes") or "").strip()
+        if "notes" in data
+        else existing["notes"]
+    )
+
+    db.execute(
+        """
+        UPDATE appliances
+        SET name = %s, brand_model = %s, purchase_date = %s,
+            warranty_end_date = %s, amc_end_date = %s,
+            next_service_date = %s, service_interval_days = %s,
+            technician_name = %s, technician_phone = %s, notes = %s,
+            updated_at = CURRENT_TIMESTAMP
+        WHERE id = %s AND family_id = %s
+        """,
+        (
+            name,
+            brand_model,
+            purchase_date,
+            warranty_end_date,
+            amc_end_date,
+            next_service_date,
+            service_interval_days,
+            technician_name,
+            technician_phone,
+            notes,
+            appliance_id,
+            family_id,
+        ),
+    )
+    row = db.fetch_one(
+        "SELECT * FROM appliances WHERE id = %s AND family_id = %s",
+        (appliance_id, family_id),
+    )
+    appliance = _attach_statuses(row)
+    ensure_automatic_service_record(family_id, updated_by, appliance, db=db)
+    _ensure_appliance_task(db, family_id, updated_by, appliance, "service")
+    _ensure_appliance_task(db, family_id, updated_by, appliance, "amc")
+    return appliance
 
 
 def delete_appliance(family_id, appliance_id):
@@ -287,6 +310,14 @@ def delete_appliance(family_id, appliance_id):
         )
         if not existing:
             return False
+        maintenance = db.fetch_one(
+            "SELECT id FROM maintenance_records WHERE appliance_id = %s LIMIT 1",
+            (appliance_id,),
+        )
+        if maintenance:
+            raise ValueError(
+                "Delete or retain the appliance's maintenance history before deleting it."
+            )
         db.execute(
             "DELETE FROM appliances WHERE id = %s AND family_id = %s",
             (appliance_id, family_id),
