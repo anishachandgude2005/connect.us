@@ -21,6 +21,14 @@ def as_date_text(value):
     return str(value)[:10] if value else None
 
 
+def format_display_date(value):
+    """'23 Dec 2026', as the frontend's formatDate shows dates, for text the API writes itself."""
+    if not value:
+        return ""
+    day = date.fromisoformat(as_date_text(value))
+    return f"{day.day} {day:%b %Y}"
+
+
 def days_until(value, today=None):
     if not value:
         return None

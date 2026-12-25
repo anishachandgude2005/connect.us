@@ -23,7 +23,6 @@ const LEGACY_SEARCH = { legacySearch: true };
 
 const LEGACY_PAGES = [
   { path: ROUTES.dashboard, load: () => import('./pages/Dashboard') },
-  { path: ROUTES.calendar, load: () => import('./pages/CalendarPage') },
 ];
 
 export const router = createBrowserRouter([
@@ -64,6 +63,7 @@ export const router = createBrowserRouter([
               { path: ROUTES.applianceDetail, lazy: lazyPage(() => import('./pages/appliances/ApplianceDetailPage')) },
               { path: ROUTES.purchases, lazy: lazyPage(() => import('./pages/purchases/PurchasesPage')) },
               { path: ROUTES.tasks, lazy: lazyPage(() => import('./pages/tasks/TasksPage')) },
+              { path: ROUTES.calendar, lazy: lazyPage(() => import('./pages/calendar/CalendarPage')) },
               { path: ROUTES.profile, lazy: lazyPage(() => import('./pages/profile/ProfilePage')) },
             ],
           },

@@ -17,4 +17,5 @@ export const QUERY_KEYS = {
   purchaseList: ['purchases', 'list'],
   tasks: ['tasks'],
   taskList: ['tasks', 'list'],
+  calendar: ['calendar'],
 };

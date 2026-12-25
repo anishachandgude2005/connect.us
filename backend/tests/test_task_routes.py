@@ -18,6 +18,12 @@ def days_from_today(days):
     return (date.today() + timedelta(days=days)).isoformat()
 
 
+def display_date(days):
+    """How task descriptions write a date: '5 Jan 2027', with no leading zero."""
+    day = date.today() + timedelta(days=days)
+    return f"{day.day} {day:%b %Y}"
+
+
 class KeepOpenDBConnection(DBConnection):
     def close(self):
         pass
@@ -264,6 +270,7 @@ class TaskRouteTests(unittest.TestCase):
         self.assertTrue(task["is_auto_generated"])
         self.assertIsNone(task["created_by"])
         self.assertEqual(task["assigned_to"], MEMBER_ONE)
+        self.assertEqual(task["description"], f"Routine service for Dishwasher on {display_date(5)}.")
         self.assertEqual(
             task["linked_record"],
             {"type": "maintenance", "id": record["id"], "appliance_id": appliance_id, "name": "Dishwasher"},
@@ -329,6 +336,7 @@ class TaskRouteTests(unittest.TestCase):
         task = self.list_tasks(MEMBER_TWO)["tasks"][0]
         self.assertEqual((task["title"], task["assigned_to"], task["created_by"]), ("Renew Passport", MEMBER_TWO, None))
         self.assertEqual(task["linked_record"], {"type": "document", "id": document["id"], "name": "Passport"})
+        self.assertTrue(task["description"].startswith(f"Passport document expires on {display_date(10)}."))
 
     def test_list_filters_searches_sorts_and_counts(self):
         overdue = self.add_task(title="Pay electricity bill", assigned_to=MEMBER_ONE, priority="High", due_date=days_from_today(-2))
@@ -354,6 +362,10 @@ class TaskRouteTests(unittest.TestCase):
         self.assertNotIn(auto["id"], ids("?origin=manual"))
         self.assertEqual(ids("?search=ALBUM"), [undated["id"]])
         self.assertEqual(ids("?sort=priority")[:2], [overdue["id"], done["id"]])
+        self.assertEqual(ids(f"?id={later['id']}"), [later["id"]])
+        # One task by id still follows who may see it.
+        member_ids = [task["id"] for task in self.list_tasks(MEMBER_ONE, f"?id={soon['id']}")["tasks"]]
+        self.assertEqual(member_ids, [])
 
         page = self.list_tasks(ADMIN, "?page=2&page_size=4")
         self.assertEqual(page["pagination"], {"page": 2, "page_size": 4, "total": 6, "total_pages": 2})
@@ -361,16 +373,16 @@ class TaskRouteTests(unittest.TestCase):
 
         self.assertEqual(
             page["summary"],
-            {"total": 6, "Pending": 4, "In Progress": 1, "Completed": 1, "Overdue": 1},
+            {"total": 6, "Pending": 3, "In Progress": 1, "Completed": 1, "Overdue": 1},
         )
         member_summary = self.list_tasks(MEMBER_ONE, "?status=Completed")["summary"]
-        self.assertEqual(member_summary, {"total": 3, "Pending": 3, "In Progress": 0, "Completed": 0, "Overdue": 1})
+        self.assertEqual(member_summary, {"total": 3, "Pending": 2, "In Progress": 0, "Completed": 0, "Overdue": 1})
         overdue_flags = {task["id"]: task["is_overdue"] for task in self.list_tasks(ADMIN)["tasks"]}
         self.assertTrue(overdue_flags[overdue["id"]])
         self.assertFalse(overdue_flags[done["id"]])
 
     def test_list_rejects_unknown_filters_and_sorts(self):
-        for query in ("?status=Done", "?priority=Urgent", "?origin=robot", "?sort=title", "?assigned_to=abc"):
+        for query in ("?status=Done", "?priority=Urgent", "?origin=robot", "?sort=title", "?assigned_to=abc", "?id=0"):
             with self.subTest(query=query):
                 self.assertEqual(self.request_as(ADMIN, "GET", f"/api/tasks{query}").status_code, 400)
 

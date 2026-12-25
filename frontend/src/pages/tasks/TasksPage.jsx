@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import '../../styles/Modules.css';
+import OwnerSelect from '../../components/OwnerSelect';
 import Alert from '../../components/ui/Alert';
 import Button from '../../components/ui/Button';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
@@ -9,6 +10,7 @@ import FilterPills from '../../components/ui/FilterPills';
 import ListEmptyState from '../../components/ui/ListEmptyState';
 import Pagination from '../../components/ui/Pagination';
 import SearchInput from '../../components/ui/SearchInput';
+import SingleRecordNotice from '../../components/ui/SingleRecordNotice';
 import StatCards from '../../components/ui/StatCards';
 import { PRIORITIES } from '../../constants/priority';
 import {
@@ -25,11 +27,11 @@ import { useListParams } from '../../hooks/useListParams';
 import { useSession } from '../../hooks/useSession';
 import { useChangeTaskStatus, useDeleteTask, useTasks } from '../../hooks/useTasks';
 import { isFamilyAdmin } from '../../utils/session';
-import OwnerSelect from '../documents/OwnerSelect';
 import TaskFormModal from './TaskFormModal';
 import { TASK_COLUMNS } from './taskColumns';
 
-// The counts cover every task the viewer can see and ignore the table's search and filters.
+// The counts cover every task the viewer can see and ignore the table's search and filters. Each task
+// counts once, so the cards add up: an open task past its due date is Overdue, not To do or In progress.
 const SUMMARY_CARDS = [
   { key: TASK_STATUS.pending, label: 'To do' },
   { key: TASK_STATUS.inProgress, label: 'In progress' },
@@ -169,6 +171,9 @@ export default function TasksPage() {
           </div>
         </div>
 
+        {filters[TASK_FILTERS.record] && (
+          <SingleRecordNotice noun="task" onShowAll={() => setFilter(TASK_FILTERS.record, '')} />
+        )}
         <Alert>
           {changeStatus.isError &&
             `Could not change the status of "${changeStatus.variables.title}". ${changeStatus.error.message}`}

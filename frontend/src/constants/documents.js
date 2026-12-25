@@ -1,4 +1,5 @@
 import { EXPIRY_STATUS } from './expiry';
+import { RECORD_PARAM } from './routes';
 
 // Mirrors DOCUMENT_CATEGORIES and EXPIRY_STATUSES in backend/config/constants.py.
 export const DOCUMENT_CATEGORIES = ['Passport', 'Insurance', 'ID Card', 'Property', 'Medical', 'Vehicle', 'Financial', 'Other'];
@@ -26,4 +27,5 @@ export const DOCUMENT_FILTERS = {
   expiryStatus: 'expiry_status',
   category: 'category',
   ownerId: 'owner_id',
+  record: RECORD_PARAM,
 };

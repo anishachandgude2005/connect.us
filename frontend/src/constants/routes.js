@@ -17,6 +17,17 @@ export const ROUTES = {
   profile: '/profile',
 };
 
+// Tasks and documents have no page of their own: links open their list narrowed to one record.
+export const RECORD_PARAM = 'id';
+
+export function taskPath(taskId) {
+  return `${ROUTES.tasks}?${RECORD_PARAM}=${taskId}`;
+}
+
+export function documentPath(documentId) {
+  return `${ROUTES.documents}?${RECORD_PARAM}=${documentId}`;
+}
+
 export function applianceDetailPath(applianceId) {
   return ROUTES.applianceDetail.replace(':applianceId', String(applianceId));
 }

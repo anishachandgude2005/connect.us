@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import OwnerSelect from '../../components/OwnerSelect';
 import Alert from '../../components/ui/Alert';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
@@ -8,7 +9,6 @@ import { URL_MAX_LENGTH } from '../../constants/ui';
 import { useCreateDocument, useUpdateDocument } from '../../hooks/useDocuments';
 import { todayInputValue } from '../../utils/date';
 import { toDocumentForm, toDocumentPayload, validateDocumentForm } from '../../utils/documents';
-import OwnerSelect from './OwnerSelect';
 
 /** Adds a document when `document` is null, otherwise edits it. */
 export default function DocumentFormModal({ document, onClose }) {

@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import '../../styles/Modules.css';
+import OwnerSelect from '../../components/OwnerSelect';
 import Button from '../../components/ui/Button';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import DataTable from '../../components/ui/DataTable';
@@ -8,6 +9,7 @@ import FilterPills from '../../components/ui/FilterPills';
 import ListEmptyState from '../../components/ui/ListEmptyState';
 import Pagination from '../../components/ui/Pagination';
 import SearchInput from '../../components/ui/SearchInput';
+import SingleRecordNotice from '../../components/ui/SingleRecordNotice';
 import StatCards from '../../components/ui/StatCards';
 import {
   DOCUMENT_CATEGORIES,
@@ -19,7 +21,6 @@ import { DEFAULT_PAGE_SIZE } from '../../constants/ui';
 import { useDeleteDocument, useDocuments } from '../../hooks/useDocuments';
 import { useListParams } from '../../hooks/useListParams';
 import DocumentFormModal from './DocumentFormModal';
-import OwnerSelect from './OwnerSelect';
 import { DOCUMENT_COLUMNS } from './documentColumns';
 
 // The summary counts the whole family and ignores the table's search and filters.
@@ -120,6 +121,10 @@ export default function DocumentsPage() {
             />
           </div>
         </div>
+
+        {filters[DOCUMENT_FILTERS.record] && (
+          <SingleRecordNotice noun="document" onShowAll={() => setFilter(DOCUMENT_FILTERS.record, '')} />
+        )}
 
         {documentsQuery.isError ? (
           <ErrorState

@@ -13,7 +13,7 @@ from config.constants import (
     TASK_STATUS_COMPLETED,
 )
 from config.db import get_db
-from config.expiry import as_date_text
+from config.expiry import as_date_text, format_display_date
 from config.pagination import fetch_page
 from config.timestamps import to_utc_iso
 from models.auto_task_model import auto_task_assignee, save_auto_task
@@ -110,7 +110,8 @@ def sync_maintenance_task(db, family_id, record):
     provider = ", ".join(filter(None, (record["service_provider"], record["contact_number"])))
     details = {
         "title": TASK_TITLE_FORMAT[record["maintenance_type"]].format(appliance=record["appliance_name"]),
-        "description": f"{record['maintenance_type']} for {record['appliance_name']} on {record['maintenance_date']}."
+        "description": f"{record['maintenance_type']} for {record['appliance_name']} "
+        f"on {format_display_date(record['maintenance_date'])}."
         + (f" Provider: {provider}." if provider else ""),
         "assigned_to": assignee["id"],
         "priority": PRIORITY_HIGH if record["display_status"] == MAINTENANCE_STATUS_OVERDUE else PRIORITY_MEDIUM,

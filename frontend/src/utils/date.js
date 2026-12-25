@@ -1,4 +1,8 @@
 const DISPLAY_DATE_FORMAT = { day: 'numeric', month: 'short', year: 'numeric' };
+const LONG_DATE_FORMAT = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+const MONTH_FORMAT = { month: 'long', year: 'numeric' };
+const TIME_FORMAT = { hour: 'numeric', minute: '2-digit' };
+const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
 
 function padTwoDigits(value) {
   return String(value).padStart(2, '0');
@@ -16,9 +20,40 @@ export function formatDate(value, fallback = '—') {
   return date ? date.toLocaleDateString('en-IN', DISPLAY_DATE_FORMAT) : fallback;
 }
 
+/** A local Date as 'YYYY-MM-DD', the form date inputs and the API use. */
+export function toDateKey(date) {
+  return `${date.getFullYear()}-${padTwoDigits(date.getMonth() + 1)}-${padTwoDigits(date.getDate())}`;
+}
+
 export function todayInputValue() {
-  const today = new Date();
-  return `${today.getFullYear()}-${padTwoDigits(today.getMonth() + 1)}-${padTwoDigits(today.getDate())}`;
+  return toDateKey(new Date());
+}
+
+/** Whole days from today to a 'YYYY-MM-DD' date: 0 today, negative in the past; null when invalid. */
+export function daysFromToday(value) {
+  const date = parseDateOnly(value);
+  if (!date) return null;
+  const today = parseDateOnly(todayInputValue());
+  // Rounded because a daylight-saving change makes a day 23 or 25 hours long.
+  return Math.round((date - today) / MILLISECONDS_PER_DAY);
+}
+
+/** 'Friday, 25 December 2026'. */
+export function formatLongDate(value, fallback = '—') {
+  const date = parseDateOnly(value);
+  return date ? date.toLocaleDateString('en-IN', LONG_DATE_FORMAT) : fallback;
+}
+
+/** 'December 2026' for any date in that month. */
+export function formatMonth(date) {
+  return date.toLocaleDateString('en-IN', MONTH_FORMAT);
+}
+
+/** '7:30 pm' for a 24-hour 'HH:MM' time; '' when there is none. */
+export function formatTime(value) {
+  const [hours, minutes] = String(value || '').split(':').map(Number);
+  if (!Number.isInteger(hours) || !Number.isInteger(minutes)) return '';
+  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString('en-IN', TIME_FORMAT);
 }
 
 /** Formats an ISO-8601 timestamp from the API (UTC) as a date in the viewer's time zone. */

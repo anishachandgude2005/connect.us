@@ -1,4 +1,4 @@
-import { useFamilyOverview } from '../../hooks/useFamily';
+import { useFamilyOverview } from '../hooks/useFamily';
 
 /**
  * Family members as owner options; shares the cached family overview with the members page.

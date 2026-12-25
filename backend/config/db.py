@@ -257,13 +257,16 @@ def _init_sqlite_tables(conn):
             event_type TEXT NOT NULL DEFAULT 'Other',
             description TEXT DEFAULT '',
             event_date TEXT NOT NULL,
-            event_time TEXT DEFAULT '',
+            -- 'HH:MM', or NULL for an all-day event.
+            event_time TEXT,
             location TEXT DEFAULT '',
             is_recurring_yearly INTEGER NOT NULL DEFAULT 0,
+            related_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
             created_by INTEGER NOT NULL,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
+        CREATE INDEX IF NOT EXISTS idx_events_family_date ON events (family_id, event_date);
         """
     )
     conn.commit()

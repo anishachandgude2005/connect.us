@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '../constants/queryKeys';
+import { invalidateDatedRecords } from '../queryClient';
 import { DEFAULT_PAGE_SIZE } from '../constants/ui';
 import { changeTaskStatus, createTask, deleteTask, fetchTasks, updateTask } from '../services/tasks';
 import { withTaskStatus } from '../utils/tasks';
@@ -19,7 +20,7 @@ function useTaskMutation(mutationFn) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.tasks }),
+    onSettled: () => invalidateDatedRecords(queryClient, QUERY_KEYS.tasks),
   });
 }
 
@@ -51,6 +52,6 @@ export function useChangeTaskStatus() {
     onError: (_error, _variables, context) => {
       context?.previousPages.forEach(([queryKey, data]) => queryClient.setQueryData(queryKey, data));
     },
-    onSettled: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.tasks }),
+    onSettled: () => invalidateDatedRecords(queryClient, QUERY_KEYS.tasks),
   });
 }

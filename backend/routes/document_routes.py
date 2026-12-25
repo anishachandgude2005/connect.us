@@ -88,6 +88,7 @@ def get_documents():
         category=category,
         status=status,
         owner_id=optional_id(request.args, "owner_id", "Owner"),
+        document_id=optional_id(request.args, "id", "Document"),
     )
     return jsonify({
         "documents": [_with_permissions(document) for document in documents],

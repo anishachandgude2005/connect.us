@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '../constants/queryKeys';
+import { invalidateDatedRecords } from '../queryClient';
 import { DEFAULT_PAGE_SIZE } from '../constants/ui';
 import { createDocument, deleteDocument, fetchDocuments, updateDocument } from '../services/documents';
 
@@ -17,7 +18,7 @@ function useDocumentMutation(mutationFn) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.documents }),
+    onSuccess: () => invalidateDatedRecords(queryClient, QUERY_KEYS.documents),
   });
 }
 

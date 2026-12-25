@@ -164,11 +164,15 @@ CREATE TABLE IF NOT EXISTS events (
     event_type VARCHAR(60) NOT NULL DEFAULT 'Other',
     description TEXT,
     event_date DATE NOT NULL,
-    event_time VARCHAR(20) DEFAULT '',
+    -- 'HH:MM', or NULL for an all-day event.
+    event_time VARCHAR(5) NULL,
     location VARCHAR(200) DEFAULT '',
     is_recurring_yearly BOOLEAN NOT NULL DEFAULT FALSE,
+    related_user_id INT NULL,
     created_by INT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
+    KEY idx_events_family_date (family_id, event_date),
+    FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE,
+    FOREIGN KEY (related_user_id) REFERENCES users(id) ON DELETE SET NULL
 );

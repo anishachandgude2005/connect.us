@@ -1,13 +1,11 @@
 import { Link } from 'react-router';
-import { applianceDetailPath, ROUTES } from '../../constants/routes';
+import { applianceDetailPath, documentPath } from '../../constants/routes';
 import { TASK_LINK_TYPE } from '../../constants/tasks';
-import { SEARCH_PARAM } from '../../hooks/useListParams';
 
-// Documents have no page of their own, so a renewal links to the documents list searched for it.
 const LINK_BY_TYPE = {
   [TASK_LINK_TYPE.document]: {
     label: 'Document',
-    path: (record) => `${ROUTES.documents}?${new URLSearchParams({ [SEARCH_PARAM]: record.name })}`,
+    path: (record) => documentPath(record.id),
   },
   [TASK_LINK_TYPE.maintenance]: {
     label: 'Maintenance for',

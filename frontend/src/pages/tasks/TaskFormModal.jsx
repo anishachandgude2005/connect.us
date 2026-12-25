@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import OwnerSelect from '../../components/OwnerSelect';
 import Alert from '../../components/ui/Alert';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
@@ -7,7 +8,6 @@ import { TASK_TITLE_MAX_LENGTH } from '../../constants/tasks';
 import { NOTES_MAX_LENGTH } from '../../constants/ui';
 import { useCreateTask, useUpdateTask } from '../../hooks/useTasks';
 import { toTaskForm, toTaskPayload, validateTaskForm } from '../../utils/tasks';
-import OwnerSelect from '../documents/OwnerSelect';
 
 /** Members can't reassign, so they are told who the task stays with instead of being offered a choice. */
 function assigneeHint(task, userId) {

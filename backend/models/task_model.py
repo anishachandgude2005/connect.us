@@ -115,7 +115,7 @@ def serialize_task(row):
     }
 
 
-def _visible_to(user):
+def tasks_visible_to(user):
     """Admins see the family's tasks; members see the ones they do or added."""
     if _is_admin(user):
         return "", ()
@@ -123,16 +123,27 @@ def _visible_to(user):
 
 
 def _summary(db, family_id, visibility_sql, visibility_params, today):
+    """Counts each task once, so the buckets add up to the total: an open task past its due date
+    is Overdue only, not also Pending or In Progress. The status filters still go by stored status."""
     row = db.fetch_one(
         f"""
         SELECT COUNT(*) AS total,
-               SUM(CASE WHEN t.status = %s THEN 1 ELSE 0 END) AS pending,
-               SUM(CASE WHEN t.status = %s THEN 1 ELSE 0 END) AS in_progress,
+               SUM(CASE WHEN {OVERDUE_SQL} THEN 0 WHEN t.status = %s THEN 1 ELSE 0 END) AS pending,
+               SUM(CASE WHEN {OVERDUE_SQL} THEN 0 WHEN t.status = %s THEN 1 ELSE 0 END) AS in_progress,
                SUM(CASE WHEN t.status = %s THEN 1 ELSE 0 END) AS completed,
                SUM(CASE WHEN {OVERDUE_SQL} THEN 1 ELSE 0 END) AS overdue
         FROM tasks t WHERE t.family_id = %s{visibility_sql}
         """,
-        (TASK_STATUS_PENDING, TASK_STATUS_IN_PROGRESS, TASK_STATUS_COMPLETED, today, family_id, *visibility_params),
+        (
+            today,
+            TASK_STATUS_PENDING,
+            today,
+            TASK_STATUS_IN_PROGRESS,
+            TASK_STATUS_COMPLETED,
+            today,
+            family_id,
+            *visibility_params,
+        ),
     )
     return {
         "total": int(row["total"] or 0),
@@ -143,10 +154,12 @@ def _summary(db, family_id, visibility_sql, visibility_params, today):
     }
 
 
-def list_tasks(family_id, user, list_params, *, status=None, priority=None, assigned_to=None, origin=None):
-    """Returns (tasks, pagination, summary) for what `user` may see; the summary ignores the filters."""
+def list_tasks(family_id, user, list_params, *, status=None, priority=None, assigned_to=None, origin=None, task_id=None):
+    """Returns (tasks, pagination, summary) for what `user` may see; the summary ignores the filters.
+
+    `task_id` narrows the list to one task, for links from other pages."""
     today = date.today().isoformat()
-    visibility_sql, visibility_params = _visible_to(user)
+    visibility_sql, visibility_params = tasks_visible_to(user)
     search_sql, search_params = search_filter(TASK_SEARCH_COLUMNS, list_params.search)
     from_sql = TASK_FROM + " WHERE t.family_id = %s" + visibility_sql + search_sql
     params = (family_id, *visibility_params, *search_params)
@@ -165,6 +178,9 @@ def list_tasks(family_id, user, list_params, *, status=None, priority=None, assi
     if origin:
         from_sql += " AND t.is_auto_generated = %s"
         params += (1 if origin == TASK_ORIGIN_AUTO else 0,)
+    if task_id:
+        from_sql += " AND t.id = %s"
+        params += (task_id,)
 
     db = get_db()
     try:

@@ -774,3 +774,12 @@ a.btn-white {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
+
+/* A list narrowed to one linked record, with the way back to all of them. */
+.single-record-notice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+}

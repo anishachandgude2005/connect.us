@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '../constants/queryKeys';
+import { invalidateDatedRecords } from '../queryClient';
 import { DEFAULT_PAGE_SIZE } from '../constants/ui';
 import {
   cancelMaintenanceRecord,
@@ -45,7 +46,7 @@ function useApplianceMutation(mutationFn) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.appliances }),
+    onSuccess: () => invalidateDatedRecords(queryClient, QUERY_KEYS.appliances),
   });
 }
 
@@ -63,7 +64,7 @@ export function useDeleteAppliance() {
     mutationFn: deleteAppliance,
     // Only the list: refetching the deleted appliance's own page would just answer "not found"
     // while that page is still on screen.
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.applianceList }),
+    onSuccess: () => invalidateDatedRecords(queryClient, QUERY_KEYS.applianceList),
   });
 }
 

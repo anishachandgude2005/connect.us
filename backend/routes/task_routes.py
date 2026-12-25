@@ -113,6 +113,7 @@ def get_tasks():
         priority=priority,
         assigned_to=optional_id(request.args, "assigned_to", "Assignee"),
         origin=origin,
+        task_id=optional_id(request.args, "id", "Task"),
     )
     return jsonify({
         "tasks": [_with_permissions(task) for task in tasks],

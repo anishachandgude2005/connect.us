@@ -8,7 +8,15 @@ from config.constants import (
     TASK_STATUS_COMPLETED,
 )
 from config.db import get_db
-from config.expiry import as_date_text, days_until, expiry_counts, expiry_filter, expiry_status, expiry_window
+from config.expiry import (
+    as_date_text,
+    days_until,
+    expiry_counts,
+    expiry_filter,
+    expiry_status,
+    expiry_window,
+    format_display_date,
+)
 from config.pagination import fetch_page, search_filter
 from config.timestamps import to_utc_iso
 from config.validation import ValidationError
@@ -69,8 +77,10 @@ def _summary(db, family_id, window):
     }
 
 
-def list_documents(family_id, list_params, *, category=None, status=None, owner_id=None):
-    """Returns (documents, pagination, summary); the summary counts the whole family, ignoring filters."""
+def list_documents(family_id, list_params, *, category=None, status=None, owner_id=None, document_id=None):
+    """Returns (documents, pagination, summary); the summary counts the whole family, ignoring filters.
+
+    `document_id` narrows the list to one document, for links from other pages."""
     window = expiry_window()
     search_sql, params = search_filter(DOCUMENT_SEARCH_COLUMNS, list_params.search)
     from_sql = DOCUMENT_FROM + " WHERE d.family_id = %s" + search_sql
@@ -81,6 +91,9 @@ def list_documents(family_id, list_params, *, category=None, status=None, owner_
     if owner_id:
         from_sql += " AND d.owner_id = %s"
         params += (owner_id,)
+    if document_id:
+        from_sql += " AND d.id = %s"
+        params += (document_id,)
     if status:
         status_sql, status_params = expiry_filter("d.expiry_date", status, window, undated_status=EXPIRY_STATUS_VALID)
         from_sql += status_sql
@@ -131,7 +144,7 @@ def _sync_renewal_task(db, family_id, document):
     assignee = auto_task_assignee(db, family_id, document["owner_id"])
     details = {
         "title": f"Renew {document['title']}",
-        "description": f"{document['category']} document expires on {document['expiry_date']}. "
+        "description": f"{document['category']} document expires on {format_display_date(document['expiry_date'])}. "
         "Renew it, then update the expiry date in Documents.",
         "assigned_to": assignee["id"],
         "priority": PRIORITY_HIGH if document["expiry_status"] == EXPIRY_STATUS_EXPIRED else PRIORITY_MEDIUM,

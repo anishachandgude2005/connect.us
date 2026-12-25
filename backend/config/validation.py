@@ -6,6 +6,8 @@ from urllib.parse import urlparse
 from flask import request
 
 PHONE_PATTERN = re.compile(r"^\+?[0-9][0-9\s\-()]{6,19}$")
+# 24-hour 'HH:MM', what <input type="time"> sends.
+TIME_PATTERN = re.compile(r"^([01][0-9]|2[0-3]):[0-5][0-9]$")
 PHONE_MAX_LENGTH = 20
 DATE_FORMAT = "%Y-%m-%d"
 URL_MAX_LENGTH = 2048
@@ -86,6 +88,26 @@ def required_date(data, field, label, *, allow_future=True):
     value = optional_date(data, field, label, allow_future=allow_future)
     if not value:
         raise ValidationError(f"{label} is required.")
+    return value
+
+
+def optional_time(data, field, label):
+    """A 24-hour 'HH:MM' time, or None when empty."""
+    value = optional_text(data, field, label, len("HH:MM"))
+    if not value:
+        return None
+    if not TIME_PATTERN.match(value):
+        raise ValidationError(f"{label} must be a valid time (HH:MM).")
+    return value
+
+
+def optional_bool(data, field, label):
+    """A JSON true or false; missing means false."""
+    value = data.get(field)
+    if value is None:
+        return False
+    if not isinstance(value, bool):
+        raise ValidationError(f"{label} must be true or false.")
     return value
 
 

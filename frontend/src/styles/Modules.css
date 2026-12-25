@@ -133,15 +133,7 @@
   color: var(--text-primary);
 }
 
-/* Filter Toolbar */
-.toolbar-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 12px;
-}
-
+/* Filter pills */
 .filter-pills {
   display: flex;
   align-items: center;
@@ -170,12 +162,6 @@
 .cards-grid-3 {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-}
-
-.cards-grid-2 {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 16px;
 }
 
@@ -245,24 +231,6 @@
   font-size: 13px;
   color: var(--text-primary);
   line-height: 1.4;
-}
-
-.card-actions {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: 8px;
-  margin-top: auto;
-  padding-top: 10px;
-  border-top: 1px solid var(--border-color);
-  flex-wrap: wrap;
-}
-
-/* Calendar event description (named for the old tasks board) */
-.task-board-desc {
-  font-size: 13px;
-  color: var(--text-secondary);
-  margin-top: 3px;
 }
 
 /* Invite Code Box */
@@ -360,7 +328,6 @@
 
 @media (max-width: 720px) {
   .cards-grid-3,
-  .cards-grid-2,
   .form-grid-2 {
     grid-template-columns: 1fr;
   }

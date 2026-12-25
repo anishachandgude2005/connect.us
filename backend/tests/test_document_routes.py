@@ -203,6 +203,8 @@ class DocumentRouteTests(unittest.TestCase):
         self.assertEqual(titles("search=insurance&category=Insurance&expiry_status=expiring_soon"),
                          ["Car insurance", "Health insurance"])
         self.assertEqual(titles("sort=title&order=desc&page=1&page_size=2"), ["Passport", "Licence"])
+        licence_id = self.request_as(ADMIN, "GET", "/api/documents?search=Licence").get_json()["documents"][0]["id"]
+        self.assertEqual(titles(f"id={licence_id}"), ["Licence"])
 
         body = self.request_as(ADMIN, "GET", "/api/documents?page=2&page_size=2&category=Insurance").get_json()
         self.assertEqual(body["documents"], [])
@@ -210,7 +212,7 @@ class DocumentRouteTests(unittest.TestCase):
         self.assertEqual(body["summary"], {"total": 5, "valid": 2, "expiring_soon": 2, "expired": 1})
 
     def test_invalid_list_filters_are_rejected(self):
-        for query in ("expiry_status=soon", "category=Recipes", "owner_id=abc", "sort=notes"):
+        for query in ("expiry_status=soon", "category=Recipes", "owner_id=abc", "sort=notes", "id=abc"):
             with self.subTest(query=query):
                 self.assertEqual(self.request_as(ADMIN, "GET", f"/api/documents?{query}").status_code, 400)
 

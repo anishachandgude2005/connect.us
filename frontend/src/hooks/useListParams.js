@@ -1,8 +1,7 @@
 import { useSearchParams } from 'react-router';
 
 const PAGE_PARAM = 'page';
-// Exported so other pages can link straight to a searched list.
-export const SEARCH_PARAM = 'search';
+const SEARCH_PARAM = 'search';
 
 function readPage(searchParams) {
   const page = Number(searchParams.get(PAGE_PARAM));

@@ -1,3 +1,5 @@
+import { RECORD_PARAM } from './routes';
+
 // Mirrors TASK_STATUSES in backend/config/constants.py.
 export const TASK_STATUS = {
   pending: 'Pending',
@@ -42,6 +44,7 @@ export const TASK_FILTERS = {
   assignedTo: 'assigned_to',
   origin: 'origin',
   sort: 'sort',
+  record: RECORD_PARAM,
 };
 
 export const TASK_ACTION = {
