@@ -50,6 +50,8 @@ class FamilyInviteSecurityTests(unittest.TestCase):
             ),
             patch("models.family_model.get_db", return_value=self.db),
             patch("models.user_model.get_db", return_value=self.db),
+            # Keeps verification emails out of the test output.
+            patch("routes.auth_routes.send_email", return_value=True),
         ]
         for patcher in self.patches:
             patcher.start()
@@ -500,6 +502,18 @@ class FamilyInviteSecurityTests(unittest.TestCase):
         self.assertEqual(
             signup.get_json()["dev_verification_code"], stored["verification_code"]
         )
+
+    def test_verification_code_is_emailed(self):
+        with patch("routes.auth_routes.send_email") as send_email:
+            self._signup("emailed@example.com")
+
+        stored = self.db.fetch_one(
+            "SELECT verification_code FROM users WHERE email = %s",
+            ("emailed@example.com",),
+        )
+        to_address, _subject, body = send_email.call_args.args
+        self.assertEqual(to_address, "emailed@example.com")
+        self.assertIn(stored["verification_code"], body)
 
     def test_malformed_json_body_is_a_400_not_a_500(self):
         response = self.request_as(2, "PUT", "/api/profile", json=["not", "an", "object"])

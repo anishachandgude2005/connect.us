@@ -190,7 +190,7 @@ cp .env.example .env
 python -c "import secrets; print(secrets.token_urlsafe(48))"
 ```
 
-For local development without SMTP, set `EXPOSE_DEV_VERIFICATION_CODE=true` in `.env` to see email verification codes on the verify screen.
+Emails (verification codes and task reminders) go out through the `SMTP_*` settings in `.env`. Leave `SMTP_HOST` empty during development and each email is printed to the server console instead. To also see the code on the verify screen, set `EXPOSE_DEV_VERIFICATION_CODE=true`.
 
 Install dependencies and start the server:
 
@@ -200,6 +200,25 @@ python app.py
 ```
 
 The Flask development server runs at `http://127.0.0.1:5000/`.
+
+#### Daily reminders
+
+`send-reminders` runs these steps:
+- Adds renewal tasks for documents that have come within 30 days of expiry.
+- Emails the assignee of each open task 30, 15 and 7 days before it is due.
+- Adds the matching in-app notifications.
+
+Each email is recorded in `email_logs`, so running the command twice sends nothing new. A failed email is retried on the next run. Run it from `backend/`:
+
+```bash
+venv/bin/flask --app app send-reminders
+```
+
+Schedule it once a day with cron (`crontab -e`), for example at 7:00:
+
+```cron
+0 7 * * * cd /path/to/connect.us/backend && venv/bin/flask --app app send-reminders >> reminders.log 2>&1
+```
 
 ### 3. Frontend Setup (React + Vite)
 

@@ -5,6 +5,7 @@ __pycache__/
 *.pyc
 .env
 *.db
+*.log
 
 # React
 node_modules/

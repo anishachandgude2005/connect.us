@@ -7,6 +7,7 @@ import FilterPills from '../../components/ui/FilterPills';
 import ListEmptyState from '../../components/ui/ListEmptyState';
 import Pagination from '../../components/ui/Pagination';
 import SearchInput from '../../components/ui/SearchInput';
+import SingleRecordNotice from '../../components/ui/SingleRecordNotice';
 import StatCards from '../../components/ui/StatCards';
 import { PRIORITIES } from '../../constants/priority';
 import {
@@ -109,6 +110,10 @@ export default function PurchasesPage() {
             ))}
           </select>
         </div>
+
+        {filters[PURCHASE_FILTERS.record] && (
+          <SingleRecordNotice noun="request" onShowAll={() => setFilter(PURCHASE_FILTERS.record, '')} />
+        )}
 
         {purchasesQuery.isError ? (
           <ErrorState

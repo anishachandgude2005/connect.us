@@ -1,3 +1,4 @@
+import click
 from flask import Flask
 from flask_cors import CORS
 from dotenv import load_dotenv
@@ -14,6 +15,8 @@ from routes.appliance_routes import appliances_bp
 from routes.event_routes import events_bp
 from routes.calendar_routes import calendar_bp
 from routes.maintenance_routes import maintenance_bp
+from routes.notification_routes import notifications_bp
+from models.reminder_model import send_due_reminders
 
 load_dotenv()
 
@@ -33,6 +36,14 @@ app.register_blueprint(appliances_bp)
 app.register_blueprint(events_bp)
 app.register_blueprint(calendar_bp)
 app.register_blueprint(maintenance_bp)
+app.register_blueprint(notifications_bp)
+
+
+@app.cli.command("send-reminders")
+def send_reminders_command():
+    """Daily job: add missing renewal tasks, then email and notify 30-, 15- and 7-day task reminders."""
+    summary = send_due_reminders()
+    click.echo(", ".join(f"{name.replace('_', ' ')}: {count}" for name, count in summary.items()))
 
 
 @app.route("/")

@@ -70,3 +70,24 @@ export function formatRelativeDays(days) {
   if (RELATIVE_DAY_LABEL[days]) return RELATIVE_DAY_LABEL[days];
   return days > 0 ? `In ${days} days` : `${Math.abs(days)} days ago`;
 }
+
+// Largest unit first.
+const TIME_AGO_UNITS = [
+  { unit: 'day', seconds: 24 * 60 * 60 },
+  { unit: 'hour', seconds: 60 * 60 },
+  { unit: 'minute', seconds: 60 },
+];
+// Past a week, a date reads better than "12 days ago".
+const TIME_AGO_MAX_SECONDS = 7 * TIME_AGO_UNITS[0].seconds;
+const relativeTimeFormat = new Intl.RelativeTimeFormat('en-IN', { numeric: 'auto' });
+
+/** '5 minutes ago', 'yesterday' or 'now' for an API timestamp from the last week; its date when older. */
+export function formatTimeAgo(value, fallback = '—') {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return fallback;
+  const secondsAgo = Math.max(0, Math.round((Date.now() - date.getTime()) / 1000));
+  if (secondsAgo >= TIME_AGO_MAX_SECONDS) return formatTimestamp(value, fallback);
+  const match = TIME_AGO_UNITS.find(({ seconds }) => secondsAgo >= seconds);
+  if (!match) return relativeTimeFormat.format(0, 'second');
+  return relativeTimeFormat.format(-Math.floor(secondsAgo / match.seconds), match.unit);
+}

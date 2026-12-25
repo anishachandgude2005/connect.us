@@ -14,6 +14,7 @@ from config.pagination import parse_list_params
 from config.validation import (
     json_body,
     one_of,
+    optional_id,
     optional_money,
     optional_text,
     optional_url,
@@ -87,7 +88,11 @@ def get_purchases():
         one_of(priority, PRIORITIES, "priority")
 
     purchases, pagination, summary = list_purchase_requests(
-        g.current_user["family_id"], list_params, status=status, priority=priority
+        g.current_user["family_id"],
+        list_params,
+        status=status,
+        priority=priority,
+        purchase_id=optional_id(request.args, "id", "Purchase request"),
     )
     return jsonify({
         "purchases": [_with_permissions(purchase) for purchase in purchases],

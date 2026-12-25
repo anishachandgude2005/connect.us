@@ -267,6 +267,31 @@ def _init_sqlite_tables(conn):
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
         CREATE INDEX IF NOT EXISTS idx_events_family_date ON events (family_id, event_date);
+
+        CREATE TABLE IF NOT EXISTS notifications (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            title TEXT NOT NULL,
+            message TEXT NOT NULL,
+            notification_type TEXT NOT NULL,
+            status TEXT NOT NULL DEFAULT 'Unread',
+            -- The id of the record notification_type names; no FK, as it can point at several tables.
+            reference_id INTEGER,
+            created_at TEXT DEFAULT CURRENT_TIMESTAMP,
+            read_at TEXT
+        );
+        CREATE INDEX IF NOT EXISTS idx_notifications_user_status ON notifications (user_id, status);
+
+        CREATE TABLE IF NOT EXISTS email_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            task_id INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+            user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+            alert_type TEXT NOT NULL,
+            delivery_status TEXT NOT NULL DEFAULT 'pending',
+            -- When the last attempt went out; a retry of a failed alert updates this row.
+            sent_at TEXT,
+            UNIQUE (task_id, user_id, alert_type)
+        );
         """
     )
     conn.commit()

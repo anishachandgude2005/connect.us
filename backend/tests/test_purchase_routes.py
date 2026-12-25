@@ -149,6 +149,8 @@ class PurchaseRouteTests(unittest.TestCase):
         self.assertEqual({item["item_name"] for item in pending["purchases"]}, {"Water filter", "Rice cooker"})
         high = self.list_purchases(query="?priority=High")
         self.assertEqual([item["id"] for item in high["purchases"]], [vacuum["id"]])
+        linked = self.list_purchases(query=f"?id={kettle['id']}")
+        self.assertEqual([item["id"] for item in linked["purchases"]], [kettle["id"]])
 
         by_name = self.list_purchases(query="?sort=item_name&order=asc")
         self.assertEqual(by_name["purchases"][0]["item_name"], "Kettle")
@@ -160,7 +162,7 @@ class PurchaseRouteTests(unittest.TestCase):
         )
 
     def test_list_rejects_unknown_filters_and_sorts(self):
-        for query in ("?status=Ordered", "?priority=Urgent", "?sort=quantity", "?page=0"):
+        for query in ("?status=Ordered", "?priority=Urgent", "?sort=quantity", "?page=0", "?id=abc"):
             with self.subTest(query=query):
                 response = self.request_as(MEMBER, "GET", f"/api/purchases{query}")
                 self.assertEqual(response.status_code, 400)

@@ -1,6 +1,7 @@
 from datetime import date
 
 from config.constants import (
+    NOTIFICATION_TYPE_TASK,
     PRIORITY_HIGH,
     PRIORITY_MEDIUM,
     ROLE_ADMIN,
@@ -12,10 +13,11 @@ from config.constants import (
     TASK_STATUSES,
 )
 from config.db import get_db
-from config.expiry import as_date_text, days_until
+from config.expiry import as_date_text, days_until, format_display_date
 from config.pagination import fetch_page, search_filter
 from config.timestamps import to_utc_iso
 from config.validation import ValidationError
+from models.notification_model import create_notification
 
 # Outcomes returned with (outcome, task); routes map each one to an error response.
 TASK_NOT_FOUND = "not_found"
@@ -196,6 +198,21 @@ def _fetch_task(db, family_id, task_id):
     return serialize_task(row) if row else None
 
 
+def _notify_assignee(db, actor, task):
+    """Tell the person a task was just given to, unless they gave it to themselves."""
+    if task["assigned_to"] == actor["id"]:
+        return
+    due = f", due {format_display_date(task['due_date'])}" if task["due_date"] else ""
+    create_notification(
+        db,
+        task["assigned_to"],
+        NOTIFICATION_TYPE_TASK,
+        f"New task: {task['title']}",
+        f"{actor['full_name']} assigned this task to you{due}.",
+        reference_id=task["id"],
+    )
+
+
 def _assignee_for(db, family_id, user, requested, current):
     """Who the task goes to. Admins choose anyone in the family; members keep it with themselves,
     or with whoever an admin gave it to. Returns (outcome, assignee_id)."""
@@ -225,7 +242,9 @@ def create_task(family_id, user, details):
                 f"VALUES ({', '.join(['%s'] * len(TASK_COLUMNS))}, %s, %s, %s)",
                 (*(values[column] for column in TASK_COLUMNS), TASK_STATUS_PENDING, family_id, user["id"]),
             )
-            return None, _fetch_task(db, family_id, task_id)
+            task = _fetch_task(db, family_id, task_id)
+            _notify_assignee(db, user, task)
+            return None, task
     finally:
         db.close()
 
@@ -250,7 +269,10 @@ def update_task(family_id, task_id, user, details):
                 f"UPDATE tasks SET {assignments}, updated_at = CURRENT_TIMESTAMP WHERE id = %s AND family_id = %s",
                 (*(values[column] for column in TASK_COLUMNS), task_id, family_id),
             )
-            return None, _fetch_task(db, family_id, task_id)
+            updated = _fetch_task(db, family_id, task_id)
+            if updated["assigned_to"] != task["assigned_to"]:
+                _notify_assignee(db, user, updated)
+            return None, updated
     finally:
         db.close()
 

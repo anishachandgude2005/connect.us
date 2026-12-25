@@ -101,3 +101,19 @@ CALENDAR_ITEM_TYPES = (
 )
 # Long enough for a year view; keeps one request from reading every row.
 CALENDAR_MAX_RANGE_DAYS = 366
+
+# NOTIFICATIONS.notification_type: reference_id is the id of the record this names. Reminders are
+# always about a task (documents and maintenance get a task first), so only these two are used.
+NOTIFICATION_TYPE_TASK = "Task"
+NOTIFICATION_TYPE_PURCHASE = "Purchase"
+NOTIFICATION_TYPES = (NOTIFICATION_TYPE_TASK, NOTIFICATION_TYPE_PURCHASE)
+NOTIFICATION_STATUS_UNREAD = "Unread"
+NOTIFICATION_STATUS_READ = "Read"
+NOTIFICATION_STATUSES = (NOTIFICATION_STATUS_UNREAD, NOTIFICATION_STATUS_READ)
+NOTIFICATION_TITLE_MAX_LENGTH = 150
+
+# EMAIL_LOGS.alert_type, keyed by how many days before the due date it goes out (most urgent first).
+REMINDER_ALERTS = {7: "7-day", 15: "15-day", 30: "30-day"}
+EMAIL_STATUS_PENDING = "pending"
+EMAIL_STATUS_SENT = "sent"
+EMAIL_STATUS_FAILED = "failed"

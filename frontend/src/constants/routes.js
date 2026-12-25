@@ -17,7 +17,7 @@ export const ROUTES = {
   profile: '/profile',
 };
 
-// Tasks and documents have no page of their own: links open their list narrowed to one record.
+// Tasks, documents and purchase requests have no page of their own: links open their list narrowed to one record.
 export const RECORD_PARAM = 'id';
 
 export function taskPath(taskId) {
@@ -26,6 +26,10 @@ export function taskPath(taskId) {
 
 export function documentPath(documentId) {
   return `${ROUTES.documents}?${RECORD_PARAM}=${documentId}`;
+}
+
+export function purchasePath(purchaseId) {
+  return `${ROUTES.purchases}?${RECORD_PARAM}=${purchaseId}`;
 }
 
 export function applianceDetailPath(applianceId) {

@@ -8,7 +8,8 @@ from config.auth_utils import (
     validate_email,
     validate_password,
 )
-from config.constants import ROLE_ADMIN
+from config.constants import ROLE_ADMIN, VERIFICATION_CODE_TTL_MINUTES
+from config.mailer import send_email
 from config.validation import json_body, required_text
 from models.user_model import (
     create_user,
@@ -27,12 +28,15 @@ auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 EMAIL_MAX_LENGTH = 180
 
 
-def _dev_verification_fields(email, code):
-    """Expose the code for local development without SMTP, only when explicitly enabled."""
-    if not EXPOSE_DEV_VERIFICATION_CODE:
-        return {}
-    print(f"[Connect.us Auth] Verification code for {email}: {code}")
-    return {"dev_verification_code": code}
+def _send_verification_code(email, code):
+    """Email the code. Returns the response fields that also expose it, only when local development enables that."""
+    send_email(
+        email,
+        "Your Connect.us verification code",
+        f"Your Connect.us verification code is {code}. It expires in {VERIFICATION_CODE_TTL_MINUTES} minutes.\n\n"
+        "If you did not ask for it, you can ignore this email.",
+    )
+    return {"dev_verification_code": code} if EXPOSE_DEV_VERIFICATION_CODE else {}
 
 
 def _session_payload(user):
@@ -80,7 +84,7 @@ def signup():
                 "token": token,
                 "user": serialize_user(user),
                 "family": None,
-                **_dev_verification_fields(email, code),
+                **_send_verification_code(email, code),
             }
         ),
         201,
@@ -125,7 +129,7 @@ def resend_code():
     return jsonify(
         {
             "message": "A new verification code has been sent.",
-            **_dev_verification_fields(g.current_user["email"], code),
+            **_send_verification_code(g.current_user["email"], code),
         }
     )
 
@@ -152,7 +156,7 @@ def change_email():
     return jsonify(
         {
             "user": serialize_user(updated_user),
-            **_dev_verification_fields(new_email, code),
+            **_send_verification_code(new_email, code),
         }
     )
 
@@ -176,7 +180,7 @@ def login():
 
     if not user["is_verified"] and not seconds_until_resend_allowed(user):
         code = regenerate_verification_code(user["id"])
-        response.update(_dev_verification_fields(email, code))
+        response.update(_send_verification_code(email, code))
 
     return jsonify(response)
 

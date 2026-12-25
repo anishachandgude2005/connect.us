@@ -4,7 +4,8 @@ import '../styles/Header.css';
 import { ROUTES } from '../constants/routes';
 import { endSession } from '../services/session';
 import { getFirstName, getGreeting, getInitials } from '../utils/format';
-import { BellIcon, ChevronDownIcon, LogOutIcon, MenuIcon, SearchIcon, SettingsIcon } from './Icons';
+import { ChevronDownIcon, LogOutIcon, MenuIcon, SearchIcon, SettingsIcon } from './Icons';
+import NotificationBell from './NotificationBell';
 
 export default function Header({ user, showSearch, searchQuery, onSearchChange, onOpenSidebar }) {
   const searchInputRef = useRef(null);
@@ -57,9 +58,7 @@ export default function Header({ user, showSearch, searchQuery, onSearchChange, 
           </label>
         )}
 
-        <button type="button" className="icon-btn" aria-label="Notifications" title="Notifications">
-          <BellIcon size={18} />
-        </button>
+        <NotificationBell />
 
         <div className="user-menu" onKeyDown={closeMenuOnEscape}>
           <button

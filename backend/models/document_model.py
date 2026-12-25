@@ -167,6 +167,22 @@ def _sync_renewal_task(db, family_id, document):
     )
 
 
+def sync_missing_renewal_tasks(db):
+    """Give every document inside its expiry window the renewal task it lacks; returns how many were synced.
+
+    Saving a document syncs its task, but one saved before it came within EXPIRY_WARNING_DAYS has none yet.
+    """
+    rows = db.fetch_all(
+        DOCUMENT_SELECT + ", d.family_id" + DOCUMENT_FROM
+        + " WHERE d.expiry_date IS NOT NULL AND d.expiry_date <= %s AND NOT EXISTS ("
+        "SELECT 1 FROM tasks t WHERE t.document_id = d.id AND t.is_auto_generated = 1 AND t.due_date = d.expiry_date)",
+        (expiry_window()["warn_until"],),
+    )
+    for row in rows:
+        _sync_renewal_task(db, row["family_id"], serialize_document(row))
+    return len(rows)
+
+
 def create_document(family_id, actor_id, details):
     db = get_db()
     try:

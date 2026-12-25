@@ -1,3 +1,5 @@
+import { RECORD_PARAM } from './routes';
+
 // Mirrors PURCHASE_STATUSES in backend/config/constants.py, in workflow order.
 export const PURCHASE_STATUS = {
   pending: 'Pending',
@@ -21,6 +23,7 @@ export const PURCHASE_STATUS_FILTER_OPTIONS = [
 export const PURCHASE_FILTERS = {
   status: 'status',
   priority: 'priority',
+  record: RECORD_PARAM,
 };
 
 /** What can be done to a request from the page or its row. */

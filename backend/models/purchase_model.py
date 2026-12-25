@@ -1,4 +1,5 @@
 from config.constants import (
+    NOTIFICATION_TYPE_PURCHASE,
     PURCHASE_STATUS_APPROVED,
     PURCHASE_STATUS_BOUGHT,
     PURCHASE_STATUS_PENDING,
@@ -9,6 +10,7 @@ from config.constants import (
 from config.db import get_db
 from config.pagination import fetch_page, search_filter
 from config.timestamps import to_utc_iso
+from models.notification_model import create_notification
 
 # Outcomes returned with (outcome, purchase); routes map each one to an error response.
 PURCHASE_NOT_FOUND = "not_found"
@@ -85,7 +87,7 @@ def _summary(db, family_id):
     }
 
 
-def list_purchase_requests(family_id, list_params, *, status=None, priority=None):
+def list_purchase_requests(family_id, list_params, *, status=None, priority=None, purchase_id=None):
     """Returns (purchases, pagination, summary); the summary counts the whole family, ignoring filters."""
     search_sql, params = search_filter(PURCHASE_SEARCH_COLUMNS, list_params.search)
     from_sql = PURCHASE_FROM + " WHERE p.family_id = %s" + search_sql
@@ -96,6 +98,9 @@ def list_purchase_requests(family_id, list_params, *, status=None, priority=None
     if priority:
         from_sql += " AND p.priority = %s"
         params += (priority,)
+    if purchase_id:
+        from_sql += " AND p.id = %s"
+        params += (purchase_id,)
 
     db = get_db()
     try:
@@ -174,6 +179,16 @@ def change_purchase_status(family_id, purchase_id, actor_id, status):
                 (status, actor_id, purchase_id, family_id),
             )
             row = _fetch_purchase(db, family_id, purchase_id)
+            # An admin handling their own request needs no notice.
+            if row["requested_by"] != actor_id:
+                create_notification(
+                    db,
+                    row["requested_by"],
+                    NOTIFICATION_TYPE_PURCHASE,
+                    f"Purchase {status.lower()}: {row['item_name']}",
+                    f"{row['handled_by_name']} marked your request as {status}.",
+                    reference_id=purchase_id,
+                )
         return None, serialize_purchase(row)
     finally:
         db.close()
