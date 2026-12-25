@@ -31,7 +31,8 @@ const STATUS_BADGE_CLASS = {
   Expired: 'status-badge--danger',
 };
 
-export default function DocumentsPage({ searchQuery = '' }) {
+export default function DocumentsPage({ searchQuery = '', user }) {
+  const isAdmin = user?.role === 'Family admin';
   const [documents, setDocuments] = useState([]);
   const [members, setMembers] = useState([]);
   const [activeStatus, setActiveStatus] = useState('All');
@@ -170,9 +171,11 @@ export default function DocumentsPage({ searchQuery = '' }) {
           </p>
         </div>
         <div className="module-banner-actions">
-          <button type="button" className="btn-dark" onClick={openCreateModal}>
-            + Add Document
-          </button>
+          {isAdmin && (
+            <button type="button" className="btn-dark" onClick={openCreateModal}>
+              + Add Document
+            </button>
+          )}
         </div>
       </section>
 
@@ -291,27 +294,31 @@ export default function DocumentsPage({ searchQuery = '' }) {
                     Open Link
                   </a>
                 )}
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => openEditModal(doc)}
-                >
-                  Edit
-                </button>
-                <button
-                  type="button"
-                  className="btn-danger-soft"
-                  onClick={() => handleDelete(doc.id)}
-                >
-                  Delete
-                </button>
+                {isAdmin && (
+                  <>
+                    <button
+                      type="button"
+                      className="btn-secondary"
+                      onClick={() => openEditModal(doc)}
+                    >
+                      Edit
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-danger-soft"
+                      onClick={() => handleDelete(doc.id)}
+                    >
+                      Delete
+                    </button>
+                  </>
+                )}
               </div>
             </div>
           ))}
         </div>
       )}
 
-      {showModal && (
+      {isAdmin && showModal && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <div className="modal-panel">
             <div className="modal-header">

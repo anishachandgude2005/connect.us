@@ -1,6 +1,6 @@
 from datetime import datetime
 from flask import Blueprint, request, jsonify, g
-from config.auth_utils import auth_required
+from config.auth_utils import admin_required, auth_required
 from models.document_model import (
     VALID_CATEGORIES,
     create_document,
@@ -55,7 +55,7 @@ def get_documents():
 
 
 @documents_bp.route("", methods=["POST"])
-@auth_required
+@admin_required
 def add_document():
     family_id = g.current_user.get("family_id")
     if not family_id:
@@ -75,7 +75,7 @@ def add_document():
 
 
 @documents_bp.route("/<int:doc_id>", methods=["PUT"])
-@auth_required
+@admin_required
 def edit_document(doc_id):
     family_id = g.current_user.get("family_id")
     if not family_id:
@@ -97,7 +97,7 @@ def edit_document(doc_id):
 
 
 @documents_bp.route("/<int:doc_id>", methods=["DELETE"])
-@auth_required
+@admin_required
 def remove_document(doc_id):
     family_id = g.current_user.get("family_id")
     if not family_id:

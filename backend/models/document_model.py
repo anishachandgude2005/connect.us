@@ -93,7 +93,7 @@ def list_documents(family_id, category_filter=None, status_filter=None):
             sql += " AND category = %s"
             params.append(category_filter)
 
-        sql += " ORDER BY CASE WHEN expiry_date IS NULL OR expiry_date = '' THEN 1 ELSE 0 END, expiry_date ASC, created_at DESC"
+        sql += " ORDER BY CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date ASC, created_at DESC"
         rows = db.fetch_all(sql, tuple(params))
         docs = [_attach_status(row) for row in rows]
 
