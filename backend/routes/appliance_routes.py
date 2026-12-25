@@ -1,6 +1,6 @@
 from datetime import datetime
 from flask import Blueprint, request, jsonify, g
-from config.auth_utils import auth_required
+from config.auth_utils import admin_required, auth_required
 from config.db import INTEGRITY_ERRORS, is_unique_constraint_error
 from models.appliance_model import (
     create_appliance,
@@ -68,7 +68,7 @@ def get_appliances():
 
 
 @appliances_bp.route("", methods=["POST"])
-@auth_required
+@admin_required
 def add_appliance():
     family_id = g.current_user.get("family_id")
     if not family_id:
@@ -94,7 +94,7 @@ def add_appliance():
 
 
 @appliances_bp.route("/<int:appliance_id>", methods=["PUT"])
-@auth_required
+@admin_required
 def edit_appliance(appliance_id):
     family_id = g.current_user.get("family_id")
     if not family_id:
@@ -124,7 +124,7 @@ def edit_appliance(appliance_id):
 
 
 @appliances_bp.route("/<int:appliance_id>", methods=["DELETE"])
-@auth_required
+@admin_required
 def remove_appliance(appliance_id):
     family_id = g.current_user.get("family_id")
     if not family_id:
