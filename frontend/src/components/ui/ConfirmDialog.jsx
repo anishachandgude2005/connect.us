@@ -6,6 +6,8 @@ export default function ConfirmDialog({
   title,
   message,
   confirmLabel = 'Confirm',
+  // Override when the action itself is a cancellation, so the two buttons don't both say "Cancel".
+  cancelLabel = 'Cancel',
   onConfirm,
   onCancel,
   loading = false,
@@ -17,7 +19,7 @@ export default function ConfirmDialog({
       <Alert>{error}</Alert>
       <div className="modal-footer">
         <Button variant="secondary" onClick={onCancel} disabled={loading}>
-          Cancel
+          {cancelLabel}
         </Button>
         <Button variant="danger" onClick={onConfirm} loading={loading}>
           {confirmLabel}

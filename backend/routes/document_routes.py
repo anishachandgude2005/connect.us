@@ -9,7 +9,7 @@ from config.constants import (
 )
 from config.pagination import parse_list_params
 from config.validation import (
-    ValidationError,
+    check_date_order,
     json_body,
     one_of,
     optional_date,
@@ -48,8 +48,7 @@ def _with_permissions(document):
 def _document_details(data):
     issue_date = optional_date(data, "issue_date", "Issue date", allow_future=False)
     expiry_date = optional_date(data, "expiry_date", "Expiry date")
-    if issue_date and expiry_date and expiry_date <= issue_date:
-        raise ValidationError("Expiry date must be after the issue date.")
+    check_date_order(issue_date, expiry_date, "Expiry date must be after the issue date.")
     category = optional_text(data, "category", "Category", 20) or DOCUMENT_CATEGORY_DEFAULT
     return {
         "title": required_text(data, "title", "Document title", 200),

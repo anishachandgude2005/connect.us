@@ -97,13 +97,11 @@ CREATE TABLE IF NOT EXISTS appliances (
     family_id INT NOT NULL,
     name VARCHAR(200) NOT NULL,
     brand_model VARCHAR(150) DEFAULT '',
+    serial_number VARCHAR(100) DEFAULT '',
     purchase_date DATE NULL,
     warranty_end_date DATE NULL,
+    amc_start_date DATE NULL,
     amc_end_date DATE NULL,
-    next_service_date DATE NULL,
-    service_interval_days INT NULL,
-    technician_name VARCHAR(120) DEFAULT '',
-    technician_phone VARCHAR(30) DEFAULT '',
     notes TEXT,
     created_by INT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
@@ -114,23 +112,20 @@ CREATE TABLE IF NOT EXISTS appliances (
 CREATE TABLE IF NOT EXISTS maintenance_records (
     id INT AUTO_INCREMENT PRIMARY KEY,
     appliance_id INT NOT NULL,
-    maintenance_type ENUM('Scheduled', 'Repair', 'Additional Service') NOT NULL DEFAULT 'Scheduled',
-    source ENUM('automatic', 'manual') NOT NULL DEFAULT 'manual',
+    maintenance_type VARCHAR(30) NOT NULL,
     maintenance_date DATE NOT NULL,
-    status ENUM('Scheduled', 'Completed', 'Cancelled') NOT NULL DEFAULT 'Scheduled',
-    reminder_dismissed TINYINT(1) NOT NULL DEFAULT 0,
+    status VARCHAR(20) NOT NULL DEFAULT 'Scheduled',
     completion_date DATE NULL,
     cost DECIMAL(10, 2) NULL,
     service_provider VARCHAR(160) DEFAULT '',
+    contact_number VARCHAR(20) DEFAULT '',
     notes TEXT,
     created_by INT NOT NULL,
     created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    UNIQUE KEY uq_maintenance_records_schedule (
-        appliance_id, maintenance_date, maintenance_type
-    ),
+    KEY idx_maintenance_records_appliance (appliance_id, maintenance_date),
     CONSTRAINT fk_maintenance_records_appliance
-        FOREIGN KEY (appliance_id) REFERENCES appliances(id) ON DELETE RESTRICT
+        FOREIGN KEY (appliance_id) REFERENCES appliances(id) ON DELETE CASCADE
 ) ENGINE=InnoDB;
 
 CREATE TABLE IF NOT EXISTS tasks (
@@ -151,6 +146,7 @@ CREATE TABLE IF NOT EXISTS tasks (
     is_auto_generated BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    -- A maintenance record has at most one task over its life.
     UNIQUE KEY uq_tasks_maintenance_id (maintenance_id),
     FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE,
     CONSTRAINT fk_tasks_document

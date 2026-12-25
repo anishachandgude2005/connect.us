@@ -1,139 +1,108 @@
-from datetime import datetime
-from flask import Blueprint, request, jsonify, g
-from config.auth_utils import admin_required, auth_required
-from config.db import INTEGRITY_ERRORS, is_unique_constraint_error
+from flask import Blueprint, g, jsonify, request
+
+from config.auth_utils import admin_required, family_required
+from config.constants import COVER_STATUSES, NOTES_MAX_LENGTH
+from config.pagination import parse_list_params
+from config.validation import (
+    ValidationError,
+    check_date_order,
+    json_body,
+    one_of,
+    optional_date,
+    optional_text,
+    required_text,
+)
 from models.appliance_model import (
     create_appliance,
     delete_appliance,
+    get_appliance,
     list_appliances,
     update_appliance,
 )
 
 appliances_bp = Blueprint("appliances", __name__, url_prefix="/api/appliances")
 
-DATE_FIELDS = (
-    "purchase_date",
-    "warranty_end_date",
-    "amc_end_date",
-    "next_service_date",
-)
+# Undated rows sort after every dated one.
+SORTABLE_COLUMNS = {
+    "name": "a.name",
+    "purchase_date": "CASE WHEN a.purchase_date IS NULL THEN 1 ELSE 0 END, a.purchase_date",
+    "warranty_end_date": "CASE WHEN a.warranty_end_date IS NULL THEN 1 ELSE 0 END, a.warranty_end_date",
+    "created_at": "a.created_at",
+}
+COVER_FILTERS = ("warranty_status", "amc_status")
 
 
-def _validate_appliance_payload(data, is_create=True):
-    if is_create or "name" in data:
-        if not (data.get("name") or "").strip():
-            return "Appliance name is required."
+def _appliance_not_found():
+    return jsonify({"error": "Appliance not found."}), 404
 
-    for field in DATE_FIELDS:
-        val = (data.get(field) or "").strip()
-        if val:
-            try:
-                datetime.strptime(val, "%Y-%m-%d")
-            except ValueError:
-                return f"{field.replace('_', ' ').title()} must be in YYYY-MM-DD format."
 
-    if "service_interval_days" in data and data.get("service_interval_days") not in (
-        None,
-        "",
-    ):
-        try:
-            interval = int(data["service_interval_days"])
-            if interval <= 0:
-                return "Service interval days must be a positive number."
-        except (TypeError, ValueError):
-            return "Service interval days must be a valid number."
-
-    return None
+def _appliance_details(data):
+    purchase_date = optional_date(data, "purchase_date", "Purchase date", allow_future=False)
+    warranty_end_date = optional_date(data, "warranty_end_date", "Warranty end date")
+    amc_start_date = optional_date(data, "amc_start_date", "AMC start date")
+    amc_end_date = optional_date(data, "amc_end_date", "AMC end date")
+    check_date_order(purchase_date, warranty_end_date, "Warranty end date must be after the purchase date.")
+    check_date_order(amc_start_date, amc_end_date, "AMC end date must be after the AMC start date.")
+    # AMC status comes from the end date, so a start date alone would show as no AMC.
+    if amc_start_date and not amc_end_date:
+        raise ValidationError("Enter the AMC end date as well.")
+    return {
+        "name": required_text(data, "name", "Appliance name", 200),
+        "brand_model": optional_text(data, "brand_model", "Brand and model", 150),
+        "serial_number": optional_text(data, "serial_number", "Serial number", 100),
+        "purchase_date": purchase_date,
+        "warranty_end_date": warranty_end_date,
+        "amc_start_date": amc_start_date,
+        "amc_end_date": amc_end_date,
+        "notes": optional_text(data, "notes", "Notes", NOTES_MAX_LENGTH),
+    }
 
 
 @appliances_bp.route("", methods=["GET"])
-@auth_required
+@family_required
 def get_appliances():
-    family_id = g.current_user.get("family_id")
-    if not family_id:
-        return jsonify({"appliances": []})
+    list_params = parse_list_params(request.args, SORTABLE_COLUMNS, "name", tiebreaker="a.id")
+    cover_filters = {}
+    for name in COVER_FILTERS:
+        value = request.args.get(name) or None
+        cover_filters[name] = value and one_of(value, COVER_STATUSES, name)
 
-    try:
-        appliances = list_appliances(family_id)
-    except INTEGRITY_ERRORS as exc:
-        if not is_unique_constraint_error(exc):
-            raise
-        return (
-            jsonify(
-                {"error": "A matching maintenance schedule or task already exists."}
-            ),
-            409,
-        )
-    return jsonify({"appliances": appliances})
+    appliances, pagination, summary = list_appliances(g.current_user["family_id"], list_params, **cover_filters)
+    return jsonify({"appliances": appliances, "pagination": pagination, "summary": summary})
+
+
+@appliances_bp.route("/<int:appliance_id>", methods=["GET"])
+@family_required
+def get_appliance_details(appliance_id):
+    appliance = get_appliance(g.current_user["family_id"], appliance_id)
+    if not appliance:
+        return _appliance_not_found()
+    return jsonify({"appliance": appliance})
 
 
 @appliances_bp.route("", methods=["POST"])
 @admin_required
 def add_appliance():
-    family_id = g.current_user.get("family_id")
-    if not family_id:
-        return jsonify({"error": "Create or join a family first."}), 400
-
-    data = request.get_json() or {}
-    err = _validate_appliance_payload(data, is_create=True)
-    if err:
-        return jsonify({"error": err}), 400
-
-    try:
-        appliance = create_appliance(family_id, g.current_user["id"], data)
-    except INTEGRITY_ERRORS as exc:
-        if not is_unique_constraint_error(exc):
-            raise
-        return (
-            jsonify(
-                {"error": "A matching maintenance schedule or task already exists."}
-            ),
-            409,
-        )
+    appliance = create_appliance(g.current_user["family_id"], g.current_user["id"], _appliance_details(json_body()))
     return jsonify({"appliance": appliance}), 201
 
 
 @appliances_bp.route("/<int:appliance_id>", methods=["PUT"])
 @admin_required
 def edit_appliance(appliance_id):
-    family_id = g.current_user.get("family_id")
-    if not family_id:
-        return jsonify({"error": "No active family workspace."}), 400
-
-    data = request.get_json() or {}
-    err = _validate_appliance_payload(data, is_create=False)
-    if err:
-        return jsonify({"error": err}), 400
-
-    try:
-        appliance = update_appliance(
-            family_id, appliance_id, g.current_user["id"], data
-        )
-    except INTEGRITY_ERRORS as exc:
-        if not is_unique_constraint_error(exc):
-            raise
-        return (
-            jsonify(
-                {"error": "A matching maintenance schedule or task already exists."}
-            ),
-            409,
-        )
+    appliance = update_appliance(
+        g.current_user["family_id"], appliance_id, g.current_user["id"], _appliance_details(json_body())
+    )
     if not appliance:
-        return jsonify({"error": "Appliance not found."}), 404
+        return _appliance_not_found()
     return jsonify({"appliance": appliance})
 
 
 @appliances_bp.route("/<int:appliance_id>", methods=["DELETE"])
 @admin_required
 def remove_appliance(appliance_id):
-    family_id = g.current_user.get("family_id")
-    if not family_id:
-        return jsonify({"error": "No active family workspace."}), 400
-
-    try:
-        deleted = delete_appliance(family_id, appliance_id)
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 409
-    if not deleted:
-        return jsonify({"error": "Appliance not found."}), 404
-    return jsonify({"message": "Appliance deleted."})
+    """Takes the appliance's maintenance history with it; the page confirms that first."""
+    deleted_records = delete_appliance(g.current_user["family_id"], appliance_id)
+    if deleted_records is None:
+        return _appliance_not_found()
+    return jsonify({"message": "Appliance deleted.", "deleted_maintenance_count": deleted_records})

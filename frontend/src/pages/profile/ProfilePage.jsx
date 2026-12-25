@@ -4,6 +4,7 @@ import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
 import { ROLE_BADGE_VARIANT } from '../../constants/roles';
+import { PHONE_MAX_LENGTH } from '../../constants/ui';
 import { useUpdateProfile } from '../../hooks/useProfile';
 import { useSession } from '../../hooks/useSession';
 import { todayInputValue } from '../../utils/date';
@@ -77,7 +78,7 @@ export default function ProfilePage() {
             <div className="form-grid-2">
               <div className="form-group">
                 <label className="form-label" htmlFor="profile-phone">Phone</label>
-                <input id="profile-phone" type="tel" autoComplete="tel" className="form-input" placeholder="+91 98765 43210" maxLength={20} value={form.phone} onChange={updateField('phone')} />
+                <input id="profile-phone" type="tel" autoComplete="tel" className="form-input" placeholder="+91 98765 43210" maxLength={PHONE_MAX_LENGTH} value={form.phone} onChange={updateField('phone')} />
               </div>
               <div className="form-group">
                 <label className="form-label" htmlFor="profile-dob">Date of birth</label>

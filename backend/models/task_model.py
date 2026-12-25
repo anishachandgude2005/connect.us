@@ -187,57 +187,18 @@ def update_task(
 def delete_task(family_id, task_id, requester_id=None):
     db = get_db()
     try:
-        with db.transaction():
-            actor_filter, actor_params = _task_actor_filter(
-                requester_id, assigned_status_only=False
-            )
-            existing = db.fetch_one(
-                "SELECT id, maintenance_id FROM tasks WHERE id = %s AND family_id = %s"
-                + actor_filter,
-                (task_id, family_id) + actor_params,
-            )
-            if not existing:
-                return False
-
-            maintenance_id = existing.get("maintenance_id")
-            if maintenance_id is not None:
-                linked_maintenance = db.fetch_one(
-                    """
-                    SELECT mr.id
-                    FROM maintenance_records mr
-                    JOIN appliances a ON a.id = mr.appliance_id
-                    WHERE mr.id = %s AND a.family_id = %s
-                    """,
-                    (maintenance_id, family_id),
-                )
-                if not linked_maintenance:
-                    return False
-
-                db.execute(
-                    """
-                    UPDATE maintenance_records
-                    SET reminder_dismissed = 1
-                    WHERE id = %s
-                    """,
-                    (maintenance_id,),
-                )
-                dismissal = db.fetch_one(
-                    """
-                    SELECT reminder_dismissed
-                    FROM maintenance_records
-                    WHERE id = %s
-                    """,
-                    (maintenance_id,),
-                )
-                if not dismissal or not dismissal["reminder_dismissed"]:
-                    raise RuntimeError(
-                        "Could not persist maintenance reminder dismissal."
-                    )
-
-            db.execute(
-                "DELETE FROM tasks WHERE id = %s AND family_id = %s" + actor_filter,
-                (task_id, family_id) + actor_params,
-            )
-            return True
+        actor_filter, actor_params = _task_actor_filter(requester_id, assigned_status_only=False)
+        existing = db.fetch_one(
+            "SELECT id FROM tasks WHERE id = %s AND family_id = %s" + actor_filter,
+            (task_id, family_id) + actor_params,
+        )
+        if not existing:
+            return False
+        # A maintenance task deleted here returns only if its record is saved again while scheduled.
+        db.execute(
+            "DELETE FROM tasks WHERE id = %s AND family_id = %s" + actor_filter,
+            (task_id, family_id) + actor_params,
+        )
+        return True
     finally:
         db.close()

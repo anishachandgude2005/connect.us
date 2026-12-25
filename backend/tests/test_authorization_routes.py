@@ -20,6 +20,8 @@ from routes.purchase_routes import purchases_bp
 LIST_RESULTS = {
     "/api/family": None,
     "/api/documents": ([], {"page": 1, "page_size": 0, "total": 0, "total_pages": 1}, {}),
+    "/api/appliances": ([], None, {}),
+    "/api/appliances/4/maintenance": ([], None),
 }
 
 
@@ -75,6 +77,8 @@ class AuthorizationRouteTests(unittest.TestCase):
             ),
             ("PUT", "/api/maintenance/99", {}),
             ("PATCH", "/api/maintenance/99/complete", {}),
+            ("PATCH", "/api/maintenance/99/cancel", None),
+            ("DELETE", "/api/maintenance/99", None),
             (
                 "POST",
                 "/api/events",

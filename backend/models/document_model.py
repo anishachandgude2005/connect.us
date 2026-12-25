@@ -1,19 +1,18 @@
-from datetime import date, timedelta
-
 from config.constants import (
     EXPIRY_STATUS_EXPIRED,
     EXPIRY_STATUS_EXPIRING_SOON,
     EXPIRY_STATUS_VALID,
-    EXPIRY_WARNING_DAYS,
     ROLE_ADMIN,
     TASK_PRIORITY_HIGH,
     TASK_PRIORITY_MEDIUM,
     TASK_STATUS_COMPLETED,
 )
 from config.db import get_db
+from config.expiry import as_date_text, days_until, expiry_counts, expiry_filter, expiry_status, expiry_window
 from config.pagination import fetch_page, search_filter
 from config.timestamps import to_utc_iso
 from config.validation import ValidationError
+from models.auto_task_model import auto_task_assignee
 
 DOCUMENT_SEARCH_COLUMNS = ("d.title", "d.notes")
 DOCUMENT_SELECT = """
@@ -24,41 +23,11 @@ DOCUMENT_SELECT = """
 DOCUMENT_FROM = " FROM documents d LEFT JOIN users owner ON owner.id = d.owner_id"
 DOCUMENT_COLUMNS = ("title", "category", "owner_id", "issue_date", "expiry_date", "cloud_link", "notes")
 
-# Each status as SQL over the window (today, warn_until), so filtering and paging stay in the database.
-EXPIRY_STATUS_SQL = {
-    EXPIRY_STATUS_VALID: (" AND (d.expiry_date IS NULL OR d.expiry_date > %s)", ("warn_until",)),
-    EXPIRY_STATUS_EXPIRING_SOON: (" AND d.expiry_date >= %s AND d.expiry_date <= %s", ("today", "warn_until")),
-    EXPIRY_STATUS_EXPIRED: (" AND d.expiry_date < %s", ("today",)),
-}
-
 # The tasks module still shows a category; it goes when tasks are rebuilt (plan, module 6).
 RENEWAL_TASK_CATEGORY = "Document Renewal"
 OPEN_RENEWAL_TASK_SQL = (
     "SELECT id FROM tasks WHERE document_id = %s AND is_auto_generated = 1 AND status != %s"
 )
-
-
-def _expiry_window(today=None):
-    today = today or date.today()
-    return {"today": today.isoformat(), "warn_until": (today + timedelta(days=EXPIRY_WARNING_DAYS)).isoformat()}
-
-
-def _as_date_text(value):
-    return str(value)[:10] if value else None
-
-
-def days_until(expiry_date, today=None):
-    if not expiry_date:
-        return None
-    return (date.fromisoformat(_as_date_text(expiry_date)) - (today or date.today())).days
-
-
-def expiry_status(expiry_date, today=None):
-    """Valid, expiring soon (within EXPIRY_WARNING_DAYS) or expired. No expiry date counts as valid."""
-    remaining = days_until(expiry_date, today)
-    if remaining is None or remaining > EXPIRY_WARNING_DAYS:
-        return EXPIRY_STATUS_VALID
-    return EXPIRY_STATUS_EXPIRED if remaining < 0 else EXPIRY_STATUS_EXPIRING_SOON
 
 
 def can_manage_document(user, document):
@@ -67,16 +36,17 @@ def can_manage_document(user, document):
 
 
 def serialize_document(row):
-    expiry_date = _as_date_text(row["expiry_date"])
+    expiry_date = as_date_text(row["expiry_date"])
     return {
         "id": row["id"],
         "title": row["title"],
         "category": row["category"],
         "owner_id": row["owner_id"],
         "owner_name": row.get("owner_name") or "",
-        "issue_date": _as_date_text(row["issue_date"]),
+        "issue_date": as_date_text(row["issue_date"]),
         "expiry_date": expiry_date,
-        "expiry_status": expiry_status(expiry_date),
+        # Documents without an expiry date never lapse.
+        "expiry_status": expiry_status(expiry_date, undated_status=EXPIRY_STATUS_VALID),
         "days_until_expiry": days_until(expiry_date),
         "cloud_link": row.get("cloud_link") or "",
         "notes": row.get("notes") or "",
@@ -87,16 +57,12 @@ def serialize_document(row):
 
 
 def _summary(db, family_id, window):
+    counts_sql, counts_params = expiry_counts("expiry_date", "expiry", window)
     row = db.fetch_one(
-        """
-        SELECT COUNT(*) AS total,
-               SUM(CASE WHEN expiry_date < %s THEN 1 ELSE 0 END) AS expired,
-               SUM(CASE WHEN expiry_date >= %s AND expiry_date <= %s THEN 1 ELSE 0 END) AS expiring_soon
-        FROM documents WHERE family_id = %s
-        """,
-        (window["today"], window["today"], window["warn_until"], family_id),
+        f"SELECT COUNT(*) AS total, {counts_sql} FROM documents WHERE family_id = %s",
+        (*counts_params, family_id),
     )
-    total, expired, expiring_soon = (int(row[key] or 0) for key in ("total", "expired", "expiring_soon"))
+    total, expired, expiring_soon = (int(row[key] or 0) for key in ("total", "expiry_expired", "expiry_expiring_soon"))
     return {
         "total": total,
         EXPIRY_STATUS_VALID: total - expired - expiring_soon,
@@ -107,7 +73,7 @@ def _summary(db, family_id, window):
 
 def list_documents(family_id, list_params, *, category=None, status=None, owner_id=None):
     """Returns (documents, pagination, summary); the summary counts the whole family, ignoring filters."""
-    window = _expiry_window()
+    window = expiry_window()
     search_sql, params = search_filter(DOCUMENT_SEARCH_COLUMNS, list_params.search)
     from_sql = DOCUMENT_FROM + " WHERE d.family_id = %s" + search_sql
     params = (family_id, *params)
@@ -118,9 +84,9 @@ def list_documents(family_id, list_params, *, category=None, status=None, owner_
         from_sql += " AND d.owner_id = %s"
         params += (owner_id,)
     if status:
-        status_sql, window_keys = EXPIRY_STATUS_SQL[status]
+        status_sql, status_params = expiry_filter("d.expiry_date", status, window, undated_status=EXPIRY_STATUS_VALID)
         from_sql += status_sql
-        params += tuple(window[key] for key in window_keys)
+        params += status_params
 
     db = get_db()
     try:
@@ -150,19 +116,6 @@ def _check_owner(db, family_id, owner_id):
         raise ValidationError("Choose a document owner from your family.")
 
 
-def _renewal_assignee(db, family_id, owner_id):
-    """The owner while they are in the family, otherwise the longest-standing admin."""
-    return db.fetch_one(
-        """
-        SELECT id, full_name FROM users
-        WHERE family_id = %s AND (id = %s OR role = %s)
-        ORDER BY CASE WHEN id = %s THEN 0 ELSE 1 END, id
-        LIMIT 1
-        """,
-        (family_id, owner_id, ROLE_ADMIN, owner_id),
-    )
-
-
 def _sync_renewal_task(db, family_id, document, actor_id):
     """Keep at most one open renewal task per document, matching its current expiry date.
 
@@ -176,7 +129,8 @@ def _sync_renewal_task(db, family_id, document, actor_id):
             db.execute("DELETE FROM tasks WHERE id = %s", (open_task["id"],))
         return
 
-    assignee = _renewal_assignee(db, family_id, document["owner_id"])
+    # The owner renews their own document; shared ones go to an admin.
+    assignee = auto_task_assignee(db, family_id, document["owner_id"])
     details = (
         f"Renew {document['title']}",
         f"{document['category']} document expires on {document['expiry_date']}. "

@@ -1,5 +1,6 @@
 import re
 from datetime import date, datetime
+from decimal import Decimal, InvalidOperation
 from urllib.parse import urlparse
 
 from flask import request
@@ -9,6 +10,9 @@ PHONE_MAX_LENGTH = 20
 DATE_FORMAT = "%Y-%m-%d"
 URL_MAX_LENGTH = 2048
 WEB_URL_SCHEMES = ("http", "https")
+# DECIMAL(10, 2) columns.
+MONEY_PLACES = Decimal("0.01")
+MONEY_MAX = Decimal("99999999.99")
 
 
 class ValidationError(Exception):
@@ -76,6 +80,39 @@ def optional_date(data, field, label, *, allow_future=True):
         raise ValidationError(f"{label} cannot be in the future.")
     # strptime accepts 2026-1-5; dates are compared as ISO text in SQL, so store the padded form.
     return parsed.isoformat()
+
+
+def required_date(data, field, label, *, allow_future=True):
+    value = optional_date(data, field, label, allow_future=allow_future)
+    if not value:
+        raise ValidationError(f"{label} is required.")
+    return value
+
+
+def check_date_order(earlier, later, message, *, allow_same_day=False):
+    """Both are ISO dates from optional_date, so text order is date order; blanks are skipped."""
+    if earlier and later and (later < earlier or (later == earlier and not allow_same_day)):
+        raise ValidationError(message)
+
+
+def optional_money(data, field, label):
+    """A non-negative amount with at most two decimal places, as a Decimal; empty means none."""
+    value = data.get(field)
+    if value is None or value == "":
+        return None
+    if isinstance(value, bool) or not isinstance(value, (int, float, str)):
+        raise ValidationError(f"{label} must be a number.")
+    try:
+        amount = Decimal(str(value).strip())
+    except InvalidOperation:
+        raise ValidationError(f"{label} must be a number.") from None
+    if not amount.is_finite() or amount < 0:
+        raise ValidationError(f"{label} must be zero or more.")
+    if amount > MONEY_MAX:
+        raise ValidationError(f"{label} must be at most {MONEY_MAX:,}.")
+    if amount != amount.quantize(MONEY_PLACES):
+        raise ValidationError(f"{label} can have at most two decimal places.")
+    return amount.quantize(MONEY_PLACES)
 
 
 def one_of(value, allowed, label):

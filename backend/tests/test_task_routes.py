@@ -6,7 +6,7 @@ from unittest.mock import patch
 from flask import Flask
 
 from config.db import DBConnection, _init_sqlite_tables
-from models import appliance_model, maintenance_model, task_model
+from models import maintenance_model, task_model
 from routes.task_routes import tasks_bp
 
 
@@ -48,7 +48,6 @@ class TaskAuthorizationRouteTests(unittest.TestCase):
             ),
             patch("models.task_model.get_db", return_value=self.db),
             patch("models.maintenance_model.get_db", return_value=self.db),
-            patch("models.appliance_model.get_db", return_value=self.db),
         ]
         for patcher in self.patches:
             patcher.start()
@@ -106,37 +105,33 @@ class TaskAuthorizationRouteTests(unittest.TestCase):
             db=self.db,
         )
 
-    def _create_maintenance_reminder(
-        self, family_id, created_by, service_interval_days=None
-    ):
+    def _create_maintenance_reminder(self, family_id, created_by):
         appliance_id = self.db.execute(
-            """
-            INSERT INTO appliances (
-                family_id, name, created_by, next_service_date,
-                service_interval_days
-            )
-            VALUES (%s, %s, %s, %s, %s)
-            """,
-            (
-                family_id,
-                "Dishwasher",
-                created_by,
-                date.today().isoformat(),
-                service_interval_days,
-            ),
+            "INSERT INTO appliances (family_id, name, created_by) VALUES (%s, %s, %s)",
+            (family_id, "Dishwasher", created_by),
         )
-        appliance = self.db.fetch_one(
-            "SELECT * FROM appliances WHERE id = %s",
-            (appliance_id,),
-        )
-        record = maintenance_model.ensure_automatic_service_record(
-            family_id, created_by, appliance
+        record = maintenance_model.create_maintenance_record(
+            family_id, appliance_id, created_by, self._maintenance_details(),
         )
         task = self.db.fetch_one(
             "SELECT * FROM tasks WHERE maintenance_id = %s",
             (record["id"],),
         )
         return appliance_id, record, task
+
+    @staticmethod
+    def _maintenance_details(**changes):
+        return {
+            "maintenance_type": "Routine service",
+            "maintenance_date": date.today().isoformat(),
+            "service_provider": "",
+            "contact_number": "",
+            "cost": None,
+            "notes": "",
+            "status": "Scheduled",
+            "completion_date": None,
+            **changes,
+        }
 
     def test_admin_can_view_create_edit_delete_and_update_any_family_task(self):
         member_task = self._create_task("Member task", 2, 2)
@@ -322,139 +317,53 @@ class TaskAuthorizationRouteTests(unittest.TestCase):
         response = self.request_as(2, "DELETE", f"/api/tasks/{task['id']}")
         self.assertEqual(response.status_code, 200)
 
-    def test_admin_can_dismiss_maintenance_reminder_across_reconciliation_and_new_cycle(self):
-        appliance_id, record, task = self._create_maintenance_reminder(
-            10, 2, service_interval_days=7
-        )
+    def test_deleting_a_maintenance_task_leaves_the_record_scheduled(self):
+        _, record, task = self._create_maintenance_reminder(10, 1)
 
         response = self.request_as(1, "DELETE", f"/api/tasks/{task['id']}")
 
         self.assertEqual(response.status_code, 200)
-        self.assertIsNone(
-            self.db.fetch_one("SELECT id FROM tasks WHERE id = %s", (task["id"],))
-        )
-        dismissed = self.db.fetch_one(
-            "SELECT status, reminder_dismissed FROM maintenance_records WHERE id = %s",
-            (record["id"],),
-        )
-        self.assertEqual(dismissed["status"], "Scheduled")
-        self.assertEqual(dismissed["reminder_dismissed"], 1)
-
-        appliance_model.list_appliances(10)
-
         self.assertEqual(
-            self.db.fetch_all(
-                "SELECT id FROM tasks WHERE maintenance_id = %s",
-                (record["id"],),
-            ),
+            self.db.fetch_all("SELECT id FROM tasks WHERE maintenance_id = %s", (record["id"],)),
             [],
         )
         self.assertEqual(
-            self.db.fetch_one(
-                "SELECT status FROM maintenance_records WHERE id = %s",
-                (record["id"],),
-            )["status"],
+            self.db.fetch_one("SELECT status FROM maintenance_records WHERE id = %s", (record["id"],))["status"],
             "Scheduled",
         )
 
-        completed = maintenance_model.complete_maintenance_record(
-            10, record["id"], 1, {"completion_date": date.today().isoformat()}
-        )
-        self.assertEqual(completed["status"], "Completed")
-        next_record = self.db.fetch_one(
-            """
-            SELECT * FROM maintenance_records
-            WHERE appliance_id = %s AND id != %s AND status = 'Scheduled'
-            """,
-            (appliance_id, record["id"]),
-        )
-        self.assertIsNotNone(next_record)
-        self.assertEqual(next_record["reminder_dismissed"], 0)
+        # Saving the record again while it is still scheduled brings its one task back.
+        maintenance_model.update_maintenance_record(10, record["id"], 1, self._maintenance_details())
         self.assertEqual(
-            len(self.db.fetch_all(
-                "SELECT id FROM tasks WHERE maintenance_id = %s",
-                (next_record["id"],),
-            )),
+            len(self.db.fetch_all("SELECT id FROM tasks WHERE maintenance_id = %s", (record["id"],))),
             1,
         )
 
-    def test_member_can_dismiss_only_their_own_linked_maintenance_reminder(self):
-        _, record, task = self._create_maintenance_reminder(10, 2)
+    def test_member_can_delete_their_own_maintenance_task(self):
+        _, _, task = self._create_maintenance_reminder(10, 2)
 
         response = self.request_as(2, "DELETE", f"/api/tasks/{task['id']}")
 
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(
-            self.db.fetch_one(
-                "SELECT reminder_dismissed FROM maintenance_records WHERE id = %s",
-                (record["id"],),
-            )["reminder_dismissed"],
-            1,
-        )
+        self.assertIsNone(self.db.fetch_one("SELECT id FROM tasks WHERE id = %s", (task["id"],)))
 
-    def test_member_cannot_dismiss_an_admin_linked_reminder(self):
-        _, record, task = self._create_maintenance_reminder(10, 1)
+    def test_member_cannot_delete_an_admin_maintenance_task(self):
+        _, _, task = self._create_maintenance_reminder(10, 1)
 
         response = self.request_as(2, "DELETE", f"/api/tasks/{task['id']}")
 
         self.assertEqual(response.status_code, 403)
-        self.assertIsNotNone(
-            self.db.fetch_one("SELECT id FROM tasks WHERE id = %s", (task["id"],))
-        )
-        self.assertEqual(
-            self.db.fetch_one(
-                "SELECT reminder_dismissed FROM maintenance_records WHERE id = %s",
-                (record["id"],),
-            )["reminder_dismissed"],
-            0,
-        )
+        self.assertIsNotNone(self.db.fetch_one("SELECT id FROM tasks WHERE id = %s", (task["id"],)))
 
     def test_linked_task_deletion_is_family_scoped(self):
-        _, record, task = self._create_maintenance_reminder(20, 4)
+        _, _, task = self._create_maintenance_reminder(20, 4)
 
         for user_id in (1, 2):
             with self.subTest(user_id=user_id):
-                response = self.request_as(
-                    user_id, "DELETE", f"/api/tasks/{task['id']}"
-                )
+                response = self.request_as(user_id, "DELETE", f"/api/tasks/{task['id']}")
                 self.assertEqual(response.status_code, 404)
 
-        self.assertIsNotNone(
-            self.db.fetch_one("SELECT id FROM tasks WHERE id = %s", (task["id"],))
-        )
-        self.assertEqual(
-            self.db.fetch_one(
-                "SELECT reminder_dismissed FROM maintenance_records WHERE id = %s",
-                (record["id"],),
-            )["reminder_dismissed"],
-            0,
-        )
-
-    def test_task_is_not_deleted_when_dismissal_persistence_fails(self):
-        _, record, task = self._create_maintenance_reminder(10, 1)
-        self.db.conn.execute(
-            """
-            CREATE TRIGGER reject_reminder_dismissal
-            BEFORE UPDATE OF reminder_dismissed ON maintenance_records
-            BEGIN
-                SELECT RAISE(ABORT, 'dismissal persistence failed');
-            END
-            """
-        )
-
-        with self.assertRaisesRegex(sqlite3.IntegrityError, "dismissal persistence failed"):
-            task_model.delete_task(10, task["id"])
-
-        self.assertIsNotNone(
-            self.db.fetch_one("SELECT id FROM tasks WHERE id = %s", (task["id"],))
-        )
-        self.assertEqual(
-            self.db.fetch_one(
-                "SELECT reminder_dismissed FROM maintenance_records WHERE id = %s",
-                (record["id"],),
-            )["reminder_dismissed"],
-            0,
-        )
+        self.assertIsNotNone(self.db.fetch_one("SELECT id FROM tasks WHERE id = %s", (task["id"],)))
 
     def test_member_cannot_access_another_familys_task_by_id(self):
         task = task_model.create_task(

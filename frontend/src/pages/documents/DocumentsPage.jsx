@@ -8,18 +8,27 @@ import FilterPills from '../../components/ui/FilterPills';
 import ListEmptyState from '../../components/ui/ListEmptyState';
 import Pagination from '../../components/ui/Pagination';
 import SearchInput from '../../components/ui/SearchInput';
+import StatCards from '../../components/ui/StatCards';
 import {
   DOCUMENT_CATEGORIES,
   DOCUMENT_FILTERS,
   EXPIRY_STATUS_FILTER_OPTIONS,
 } from '../../constants/documents';
+import { EXPIRY_STATUS, EXPIRY_WARNING_DAYS } from '../../constants/expiry';
 import { DEFAULT_PAGE_SIZE } from '../../constants/ui';
 import { useDeleteDocument, useDocuments } from '../../hooks/useDocuments';
 import { useListParams } from '../../hooks/useListParams';
 import DocumentFormModal from './DocumentFormModal';
-import DocumentSummary from './DocumentSummary';
 import OwnerSelect from './OwnerSelect';
 import { DOCUMENT_COLUMNS } from './documentColumns';
+
+// The summary counts the whole family and ignores the table's search and filters.
+const SUMMARY_CARDS = [
+  { key: 'total', label: 'All documents' },
+  { key: EXPIRY_STATUS.valid, label: 'Valid' },
+  { key: EXPIRY_STATUS.expiringSoon, label: `Expiring within ${EXPIRY_WARNING_DAYS} days` },
+  { key: EXPIRY_STATUS.expired, label: 'Expired' },
+];
 
 const EMPTY_MESSAGES = {
   empty: {
@@ -71,7 +80,7 @@ export default function DocumentsPage() {
         </div>
       </section>
 
-      <DocumentSummary summary={documentsQuery.data?.summary} isLoading={documentsQuery.isPending} />
+      <StatCards cards={SUMMARY_CARDS} values={documentsQuery.data?.summary} isLoading={documentsQuery.isPending} />
 
       <section className="card table-panel">
         <div className="table-toolbar">

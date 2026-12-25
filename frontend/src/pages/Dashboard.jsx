@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import '../styles/Dashboard.css';
 import { apiRequest } from '../api';
+import { EXPIRY_WARNING_DAYS } from '../constants/expiry';
 import {
   ArrowRightIcon,
   ArrowUpRightIcon,
@@ -68,8 +69,8 @@ export default function Dashboard({ onNavigate, searchQuery = '', user }) {
           applianceResult.status === 'fulfilled'
             ? (applianceResult.value.appliances || []).filter(
                 (appliance) =>
-                  appliance.service_status === 'Due Soon' ||
-                  appliance.service_status === 'Overdue'
+                  appliance.days_until_next_maintenance !== null &&
+                  appliance.days_until_next_maintenance <= EXPIRY_WARNING_DAYS
               ).length
             : 0,
       });

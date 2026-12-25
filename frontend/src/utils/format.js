@@ -25,3 +25,14 @@ export function getGreeting(date = new Date()) {
 export function toTelHref(phone) {
   return `tel:${String(phone || '').replace(/[^\d+]/g, '')}`;
 }
+
+const CURRENCY_FORMAT = new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' });
+
+export function formatCurrency(amount, fallback = '—') {
+  return amount === null || amount === undefined ? fallback : CURRENCY_FORMAT.format(amount);
+}
+
+/** '1 record', '3 records'. */
+export function pluralize(count, singular, plural = `${singular}s`) {
+  return `${count} ${count === 1 ? singular : plural}`;
+}

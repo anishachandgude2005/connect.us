@@ -216,13 +216,11 @@ def _init_sqlite_tables(conn):
             family_id INTEGER NOT NULL,
             name TEXT NOT NULL,
             brand_model TEXT DEFAULT '',
+            serial_number TEXT DEFAULT '',
             purchase_date TEXT,
             warranty_end_date TEXT,
+            amc_start_date TEXT,
             amc_end_date TEXT,
-            next_service_date TEXT,
-            service_interval_days INTEGER,
-            technician_name TEXT DEFAULT '',
-            technician_phone TEXT DEFAULT '',
             notes TEXT DEFAULT '',
             created_by INTEGER NOT NULL,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
@@ -231,21 +229,25 @@ def _init_sqlite_tables(conn):
 
         CREATE TABLE IF NOT EXISTS maintenance_records (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            appliance_id INTEGER NOT NULL,
-            maintenance_type TEXT NOT NULL DEFAULT 'Scheduled',
-            source TEXT NOT NULL DEFAULT 'manual',
+            appliance_id INTEGER NOT NULL REFERENCES appliances(id) ON DELETE CASCADE,
+            maintenance_type TEXT NOT NULL,
             maintenance_date TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'Scheduled',
-            reminder_dismissed INTEGER NOT NULL DEFAULT 0,
             completion_date TEXT,
             cost REAL,
             service_provider TEXT DEFAULT '',
+            contact_number TEXT DEFAULT '',
             notes TEXT DEFAULT '',
             created_by INTEGER NOT NULL,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            updated_at TEXT DEFAULT CURRENT_TIMESTAMP,
-            FOREIGN KEY (appliance_id) REFERENCES appliances(id) ON DELETE RESTRICT
+            updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
+
+        CREATE INDEX IF NOT EXISTS idx_maintenance_records_appliance
+            ON maintenance_records (appliance_id, maintenance_date);
+
+        -- A maintenance record has at most one task over its life.
+        CREATE UNIQUE INDEX IF NOT EXISTS uq_tasks_maintenance_id ON tasks (maintenance_id);
 
         CREATE TABLE IF NOT EXISTS events (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -263,195 +265,6 @@ def _init_sqlite_tables(conn):
         );
         """
     )
-    conn.commit()
-    _ensure_sqlite_maintenance_schema(conn)
-
-
-def _ensure_sqlite_maintenance_schema(conn):
-    """Apply and validate only the additive maintenance relationship for SQLite."""
-    maintenance_columns = {
-        row["name"]: row for row in conn.execute("PRAGMA table_info(maintenance_records)")
-    }
-    if "reminder_dismissed" not in maintenance_columns:
-        conn.execute(
-            "ALTER TABLE maintenance_records ADD COLUMN "
-            "reminder_dismissed INTEGER NOT NULL DEFAULT 0"
-        )
-        maintenance_columns = {
-            row["name"]: row
-            for row in conn.execute("PRAGMA table_info(maintenance_records)")
-        }
-    expected_maintenance_columns = {
-        "id": "INTEGER",
-        "appliance_id": "INTEGER",
-        "maintenance_type": "TEXT",
-        "source": "TEXT",
-        "maintenance_date": "TEXT",
-        "status": "TEXT",
-        "reminder_dismissed": "INTEGER",
-        "completion_date": "TEXT",
-        "cost": "REAL",
-        "service_provider": "TEXT",
-        "notes": "TEXT",
-        "created_by": "INTEGER",
-        "created_at": "TEXT",
-        "updated_at": "TEXT",
-    }
-    for column, expected_type in expected_maintenance_columns.items():
-        actual = maintenance_columns.get(column)
-        if not actual or actual["type"].upper() != expected_type:
-            raise RuntimeError(
-                f"SQLite maintenance_records has an incompatible or missing {column} column."
-            )
-    primary_key_columns = [
-        row["name"] for row in maintenance_columns.values() if row["pk"]
-    ]
-    if primary_key_columns != ["id"]:
-        raise RuntimeError(
-            "SQLite maintenance_records.id must be a primary key and the only primary-key column."
-        )
-    if maintenance_columns["appliance_id"]["notnull"] != 1:
-        raise RuntimeError("SQLite maintenance_records.appliance_id must be NOT NULL.")
-    if maintenance_columns["maintenance_date"]["notnull"] != 1:
-        raise RuntimeError("SQLite maintenance_records.maintenance_date must be NOT NULL.")
-    if (
-        maintenance_columns["reminder_dismissed"]["notnull"] != 1
-        or maintenance_columns["reminder_dismissed"]["dflt_value"] not in ("0", "(0)")
-    ):
-        raise RuntimeError(
-            "SQLite maintenance_records.reminder_dismissed must be NOT NULL with a default of 0."
-        )
-
-    maintenance_forekeys = conn.execute(
-        "PRAGMA foreign_key_list(maintenance_records)"
-    ).fetchall()
-    if not any(
-        row["table"] == "appliances"
-        and row["from"] == "appliance_id"
-        and row["to"] == "id"
-        and row["on_delete"].upper() == "RESTRICT"
-        for row in maintenance_forekeys
-    ):
-        raise RuntimeError(
-            "SQLite maintenance_records must reference appliances.id with ON DELETE RESTRICT."
-        )
-
-    task_columns = {
-        row["name"]: row for row in conn.execute("PRAGMA table_info(tasks)")
-    }
-    maintenance_id_column = task_columns.get("maintenance_id")
-    if not maintenance_id_column:
-        conn.execute(
-            "ALTER TABLE tasks ADD COLUMN maintenance_id INTEGER "
-            "REFERENCES maintenance_records(id) ON DELETE SET NULL"
-        )
-    elif (
-        maintenance_id_column["type"].upper() != "INTEGER"
-        or maintenance_id_column["notnull"] != 0
-    ):
-        raise RuntimeError("SQLite tasks.maintenance_id must be a nullable INTEGER.")
-
-    task_forekeys = conn.execute("PRAGMA foreign_key_list(tasks)").fetchall()
-    if not any(
-        row["table"] == "maintenance_records"
-        and row["from"] == "maintenance_id"
-        and row["to"] == "id"
-        and row["on_delete"].upper() == "SET NULL"
-        for row in task_forekeys
-    ):
-        raise RuntimeError(
-            "SQLite tasks.maintenance_id must reference maintenance_records.id "
-            "with ON DELETE SET NULL."
-        )
-
-    orphan_maintenance = conn.execute(
-        """
-        SELECT 1
-        FROM maintenance_records mr
-        LEFT JOIN appliances a ON a.id = mr.appliance_id
-        WHERE a.id IS NULL
-        LIMIT 1
-        """
-    ).fetchone()
-    if orphan_maintenance:
-        raise RuntimeError(
-            "SQLite maintenance_records contains appliance references that do not exist."
-        )
-    orphan_tasks = conn.execute(
-        """
-        SELECT 1
-        FROM tasks t
-        LEFT JOIN maintenance_records mr ON mr.id = t.maintenance_id
-        WHERE t.maintenance_id IS NOT NULL AND mr.id IS NULL
-        LIMIT 1
-        """
-    ).fetchone()
-    if orphan_tasks:
-        raise RuntimeError(
-            "SQLite tasks contains maintenance references that do not exist."
-        )
-
-    duplicate_schedules = conn.execute(
-        """
-        SELECT 1
-        FROM maintenance_records
-        GROUP BY appliance_id, maintenance_date, maintenance_type
-        HAVING COUNT(*) > 1
-        LIMIT 1
-        """
-    ).fetchone()
-    if duplicate_schedules:
-        raise RuntimeError(
-            "SQLite maintenance_records contains duplicate schedule keys; "
-            "the unique schedule index cannot be created safely."
-        )
-    duplicate_task_links = conn.execute(
-        """
-        SELECT 1 FROM tasks
-        WHERE maintenance_id IS NOT NULL
-        GROUP BY maintenance_id
-        HAVING COUNT(*) > 1
-        LIMIT 1
-        """
-    ).fetchone()
-    if duplicate_task_links:
-        raise RuntimeError(
-            "SQLite tasks contains duplicate maintenance_id links; "
-            "the unique task index cannot be created safely."
-        )
-
-    required_indexes = (
-        (
-            "maintenance_records",
-            "uq_maintenance_records_schedule",
-            ("appliance_id", "maintenance_date", "maintenance_type"),
-        ),
-        ("tasks", "uq_tasks_maintenance_id", ("maintenance_id",)),
-    )
-    for table, index_name, expected_columns in required_indexes:
-        indexes = {
-            row["name"]: row for row in conn.execute(f"PRAGMA index_list({table})")
-        }
-        existing_index = indexes.get(index_name)
-        if existing_index:
-            actual_columns = tuple(
-                row["name"]
-                for row in conn.execute(f"PRAGMA index_info({index_name})")
-            )
-            if existing_index["unique"] != 1 or actual_columns != expected_columns:
-                raise RuntimeError(
-                    f"SQLite index {index_name} exists with an incompatible definition."
-                )
-        elif table == "maintenance_records":
-            conn.execute(
-                "CREATE UNIQUE INDEX uq_maintenance_records_schedule "
-                "ON maintenance_records "
-                "(appliance_id, maintenance_date, maintenance_type)"
-            )
-        else:
-            conn.execute(
-                "CREATE UNIQUE INDEX uq_tasks_maintenance_id ON tasks (maintenance_id)"
-            )
     conn.commit()
 
 

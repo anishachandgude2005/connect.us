@@ -2,7 +2,8 @@ import { useState } from 'react';
 import Alert from '../../components/ui/Alert';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
-import { CONTACT_NAME_MAX_LENGTH, CONTACT_RELATIONSHIP_MAX_LENGTH, PHONE_MAX_LENGTH } from '../../constants/emergency';
+import { CONTACT_NAME_MAX_LENGTH, CONTACT_RELATIONSHIP_MAX_LENGTH } from '../../constants/emergency';
+import { PHONE_MAX_LENGTH } from '../../constants/ui';
 import { useAddEmergencyContact, useUpdateEmergencyContact } from '../../hooks/useEmergency';
 
 /** Adds a contact, or edits `contact` when one is given. */

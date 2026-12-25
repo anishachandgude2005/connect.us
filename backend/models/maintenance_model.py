@@ -1,590 +1,294 @@
-from datetime import date, datetime, timedelta
+from datetime import date
 
-from config.db import INTEGRITY_ERRORS, get_db, is_unique_constraint_error
-from models.task_model import create_task, update_task
+from config.constants import (
+    MAINTENANCE_STATUS_CANCELLED,
+    MAINTENANCE_STATUS_COMPLETED,
+    MAINTENANCE_STATUS_OVERDUE,
+    MAINTENANCE_STATUS_SCHEDULED,
+    MAINTENANCE_TYPE_INSPECTION,
+    MAINTENANCE_TYPE_REPAIR,
+    MAINTENANCE_TYPE_ROUTINE_SERVICE,
+    TASK_PRIORITY_HIGH,
+    TASK_PRIORITY_MEDIUM,
+    TASK_STATUS_COMPLETED,
+)
+from config.db import get_db
+from config.expiry import as_date_text
+from config.pagination import fetch_page
+from config.timestamps import to_utc_iso
+from models.auto_task_model import auto_task_assignee
 
-REMINDER_THRESHOLD_DAYS = 30
+# Outcomes other than success; the routes turn each into its HTTP error.
+RECORD_NOT_FOUND = "not_found"
+RECORD_NOT_SCHEDULED = "not_scheduled"
+RECORD_CANCELLED = "cancelled"
 
+RECORD_COLUMNS = ("maintenance_type", "maintenance_date", "service_provider", "contact_number", "cost", "notes")
+RECORD_SELECT = """
+    SELECT mr.id, mr.appliance_id, a.name AS appliance_name, mr.maintenance_type, mr.maintenance_date, mr.status, mr.completion_date, mr.cost,
+           mr.service_provider, mr.contact_number, mr.notes, mr.created_by, mr.created_at, mr.updated_at
+"""
+RECORD_FROM = " FROM maintenance_records mr JOIN appliances a ON a.id = mr.appliance_id"
 
-def _parse_date(value):
-    if not value:
-        return None
-    try:
-        return datetime.strptime(str(value)[:10], "%Y-%m-%d").date()
-    except ValueError:
-        return None
-
-
-def _serialize_record(record):
-    if not record:
-        return record
-    for field in ("maintenance_date", "completion_date"):
-        if record.get(field):
-            record[field] = str(record[field])[:10]
-    if record.get("cost") is not None:
-        record["cost"] = float(record["cost"])
-    display_status = record["status"]
-    scheduled_date = _parse_date(record.get("maintenance_date"))
-    if (
-        display_status == "Scheduled"
-        and scheduled_date
-        and scheduled_date < date.today()
-    ):
-        display_status = "Overdue"
-    record["display_status"] = display_status
-    return record
-
-
-def _is_due_for_task(maintenance_date):
-    scheduled_date = _parse_date(maintenance_date)
-    if not scheduled_date:
-        return False
-    return (scheduled_date - date.today()).days <= REMINDER_THRESHOLD_DAYS
+TASK_TITLE_FORMAT = {
+    MAINTENANCE_TYPE_ROUTINE_SERVICE: "Service {appliance}",
+    MAINTENANCE_TYPE_REPAIR: "Repair {appliance}",
+    MAINTENANCE_TYPE_INSPECTION: "Inspect {appliance}",
+}
+# The tasks module still shows a category; it goes when tasks are rebuilt (plan, module 6).
+TASK_CATEGORY = "Appliance Service"
 
 
-def _get_maintenance(db, family_id, maintenance_id):
-    return _serialize_record(db.fetch_one(
-        """
-        SELECT mr.*, a.name AS appliance_name, a.family_id
-        FROM maintenance_records mr
-        JOIN appliances a ON a.id = mr.appliance_id
-        WHERE mr.id = %s AND a.family_id = %s
-        """,
-        (maintenance_id, family_id),
-    ))
+def display_status(status, maintenance_date, today=None):
+    """The stored status, except that a Scheduled visit whose date has passed shows as Overdue."""
+    is_past = maintenance_date and as_date_text(maintenance_date) < (today or date.today()).isoformat()
+    return MAINTENANCE_STATUS_OVERDUE if status == MAINTENANCE_STATUS_SCHEDULED and is_past else status
 
 
-def _ensure_maintenance_task(family_id, created_by, maintenance, db=None):
-    if (
-        maintenance.get("reminder_dismissed")
-        or maintenance["status"] != "Scheduled"
-        or not _is_due_for_task(
-            maintenance["maintenance_date"]
-        )
-    ):
+def _display_status_filter(status, today):
+    if status in (MAINTENANCE_STATUS_SCHEDULED, MAINTENANCE_STATUS_OVERDUE):
+        comparison = ">=" if status == MAINTENANCE_STATUS_SCHEDULED else "<"
+        return f" AND mr.status = %s AND mr.maintenance_date {comparison} %s", (MAINTENANCE_STATUS_SCHEDULED, today)
+    return " AND mr.status = %s", (status,)
+
+
+def serialize_record(row):
+    maintenance_date = as_date_text(row["maintenance_date"])
+    return {
+        "id": row["id"],
+        "appliance_id": row["appliance_id"],
+        "appliance_name": row["appliance_name"],
+        "maintenance_type": row["maintenance_type"],
+        "maintenance_date": maintenance_date,
+        "status": row["status"],
+        "display_status": display_status(row["status"], maintenance_date),
+        "completion_date": as_date_text(row["completion_date"]),
+        # MySQL returns Decimal and SQLite a float; JSON carries a number either way.
+        "cost": float(row["cost"]) if row["cost"] is not None else None,
+        "service_provider": row.get("service_provider") or "",
+        "contact_number": row.get("contact_number") or "",
+        "notes": row.get("notes") or "",
+        "created_by": row["created_by"],
+        "created_at": to_utc_iso(row.get("created_at")),
+        "updated_at": to_utc_iso(row.get("updated_at")),
+    }
+
+
+def _fetch_record(db, family_id, record_id):
+    return db.fetch_one(RECORD_SELECT + RECORD_FROM + " WHERE mr.id = %s AND a.family_id = %s", (record_id, family_id))
+
+
+def _appliance_in_family(db, family_id, appliance_id):
+    return db.fetch_one("SELECT id FROM appliances WHERE id = %s AND family_id = %s", (appliance_id, family_id))
+
+
+def sync_maintenance_task(db, family_id, record, actor_id):
+    """Keep a record's one task in step: open while Scheduled, done when Completed, gone when Cancelled.
+
+    A task someone already completed from Tasks is left as it is. A deleted task comes back the
+    next time the record is saved while still Scheduled.
+    """
+    task = db.fetch_one("SELECT id, status FROM tasks WHERE maintenance_id = %s", (record["id"],))
+    is_open_task = task is not None and task["status"] != TASK_STATUS_COMPLETED
+
+    if record["status"] == MAINTENANCE_STATUS_CANCELLED:
+        if is_open_task:
+            db.execute("DELETE FROM tasks WHERE id = %s", (task["id"],))
         return
-
-    owns_db = db is None
-    if owns_db:
-        db = get_db()
-    try:
-        if owns_db:
-            with db.transaction():
-                _ensure_maintenance_task_in_transaction(
-                    family_id, created_by, maintenance, db
-                )
-        else:
-            _ensure_maintenance_task_in_transaction(
-                family_id, created_by, maintenance, db
-            )
-    finally:
-        if owns_db:
-            db.close()
-
-
-def _ensure_maintenance_task_in_transaction(
-    family_id, created_by, maintenance, db
-):
-    current = db.fetch_one(
-        """
-        SELECT mr.status, mr.reminder_dismissed, mr.maintenance_date
-        FROM maintenance_records mr
-        JOIN appliances a ON a.id = mr.appliance_id
-        WHERE mr.id = %s AND a.family_id = %s
-        """,
-        (maintenance["id"], family_id),
-    )
-    if (
-        not current
-        or current["reminder_dismissed"]
-        or current["status"] != "Scheduled"
-        or not _is_due_for_task(current["maintenance_date"])
-    ):
-        return
-    maintenance = {**maintenance, **current}
-
-    marker = (
-        f"[Appliance #{maintenance['appliance_id']} | service]"
-        if maintenance["maintenance_type"] == "Scheduled"
-        else f"[Maintenance #{maintenance['id']}]"
-    )
-    description = (
-        f"{marker} Scheduled maintenance for {maintenance['appliance_name']} "
-        f"(due {maintenance['maintenance_date']})."
-    )
-    priority = (
-        "High"
-        if (_parse_date(maintenance["maintenance_date"]) - date.today()).days < 0
-        else "Medium"
-    )
-
-    existing = db.fetch_one(
-        "SELECT id FROM tasks WHERE maintenance_id = %s AND family_id = %s",
-        (maintenance["id"], family_id),
-    )
-    if existing:
-        return
-
-    legacy = None
-    if maintenance["maintenance_type"] == "Scheduled":
-        legacy = db.fetch_one(
-            """
-            SELECT id FROM tasks
-            WHERE family_id = %s AND category = 'Appliance Service'
-              AND description LIKE %s AND status != 'Completed'
-              AND maintenance_id IS NULL
-            ORDER BY id ASC LIMIT 1
-            """,
-            (family_id, f"%{marker}%"),
-        )
-    if legacy:
-        try:
+    if record["status"] == MAINTENANCE_STATUS_COMPLETED:
+        if is_open_task:
             db.execute(
-                """
-                UPDATE tasks
-                SET maintenance_id = %s, due_date = %s, description = %s,
-                    priority = %s, updated_at = CURRENT_TIMESTAMP
-                WHERE id = %s AND family_id = %s AND maintenance_id IS NULL
-                """,
-                (
-                    maintenance["id"],
-                    maintenance["maintenance_date"],
-                    description,
-                    priority,
-                    legacy["id"],
-                    family_id,
-                ),
+                "UPDATE tasks SET status = %s, updated_at = CURRENT_TIMESTAMP WHERE id = %s",
+                (TASK_STATUS_COMPLETED, task["id"]),
             )
-            if db.fetch_one(
-                "SELECT id FROM tasks WHERE maintenance_id = %s AND family_id = %s",
-                (maintenance["id"], family_id),
-            ):
-                return
-        except INTEGRITY_ERRORS as exc:
-            if not is_unique_constraint_error(exc):
-                raise
-            if db.fetch_one(
-                "SELECT id FROM tasks WHERE maintenance_id = %s AND family_id = %s",
-                (maintenance["id"], family_id),
-            ):
-                return
-            raise
+        return
+    if task and not is_open_task:
+        return
 
-    try:
-        create_task(
-            family_id,
-            created_by,
-            {
-                "title": f"Service {maintenance['appliance_name']}",
-                "description": description,
-                "assigned_to": created_by,
-                "priority": priority,
-                "category": "Appliance Service",
-                "due_date": maintenance["maintenance_date"],
-            },
-            maintenance_id=maintenance["id"],
-            db=db,
-        )
-    except INTEGRITY_ERRORS as exc:
-        if not is_unique_constraint_error(exc):
-            raise
-        if not db.fetch_one(
-            "SELECT id FROM tasks WHERE maintenance_id = %s AND family_id = %s",
-            (maintenance["id"], family_id),
-        ):
-            raise
-
-
-def ensure_due_maintenance_tasks(family_id):
-    db = get_db()
-    try:
-        records = db.fetch_all(
-            """
-            SELECT mr.*, a.name AS appliance_name
-            FROM maintenance_records mr
-            JOIN appliances a ON a.id = mr.appliance_id
-            WHERE a.family_id = %s
-              AND mr.status = 'Scheduled'
-              AND mr.reminder_dismissed = 0
-            """,
-            (family_id,),
-        )
-    finally:
-        db.close()
-    for record in records:
-        _ensure_maintenance_task(family_id, record["created_by"], _serialize_record(record))
-
-
-def list_maintenance_records(family_id, appliance_id):
-    db = get_db()
-    try:
-        appliance = db.fetch_one(
-            "SELECT id FROM appliances WHERE id = %s AND family_id = %s",
-            (appliance_id, family_id),
-        )
-        if not appliance:
-            return None
-        records = db.fetch_all(
-            """
-            SELECT mr.*, a.name AS appliance_name
-            FROM maintenance_records mr
-            JOIN appliances a ON a.id = mr.appliance_id
-            WHERE mr.appliance_id = %s AND a.family_id = %s
-            ORDER BY mr.maintenance_date DESC, mr.id DESC
-            """,
-            (appliance_id, family_id),
-        )
-        return [_serialize_record(record) for record in records]
-    finally:
-        db.close()
-
-
-def _create_maintenance_record(db, family_id, appliance_id, created_by, data, source):
-    appliance = db.fetch_one(
-        "SELECT id, name FROM appliances WHERE id = %s AND family_id = %s",
-        (appliance_id, family_id),
+    # The person who registered the appliance looks after it; an admin does once they leave.
+    appliance = db.fetch_one("SELECT created_by FROM appliances WHERE id = %s", (record["appliance_id"],))
+    assignee = auto_task_assignee(db, family_id, appliance["created_by"])
+    provider = ", ".join(filter(None, (record["service_provider"], record["contact_number"])))
+    details = (
+        TASK_TITLE_FORMAT[record["maintenance_type"]].format(appliance=record["appliance_name"]),
+        f"{record['maintenance_type']} for {record['appliance_name']} on {record['maintenance_date']}."
+        + (f" Provider: {provider}." if provider else ""),
+        assignee["id"] if assignee else None,
+        assignee["full_name"] if assignee else "",
+        TASK_PRIORITY_HIGH if record["display_status"] == MAINTENANCE_STATUS_OVERDUE else TASK_PRIORITY_MEDIUM,
+        record["maintenance_date"],
     )
-    if not appliance:
-        return None
-
-    maintenance_type = data.get("maintenance_type", "Scheduled")
-    maintenance_date = data["maintenance_date"]
-    existing = db.fetch_one(
-        """
-        SELECT id FROM maintenance_records
-        WHERE appliance_id = %s AND maintenance_date = %s
-          AND maintenance_type = %s
-        """,
-        (appliance_id, maintenance_date, maintenance_type),
-    )
-    if existing:
-        if source == "automatic":
-            maintenance = _get_maintenance(db, family_id, existing["id"])
-        else:
-            raise ValueError("A matching maintenance record already exists.")
-    else:
-        record_id = db.execute(
-            """
-            INSERT INTO maintenance_records (
-                appliance_id, maintenance_type, source, maintenance_date,
-                status, completion_date, cost, service_provider, notes, created_by
-            )
-            VALUES (%s, %s, %s, %s, 'Scheduled', NULL, %s, %s, %s, %s)
-            """,
-            (
-                appliance_id,
-                maintenance_type,
-                source,
-                maintenance_date,
-                data.get("cost"),
-                (data.get("service_provider") or "").strip(),
-                (data.get("notes") or "").strip(),
-                created_by,
-            ),
-        )
-        maintenance = _get_maintenance(db, family_id, record_id)
-    if maintenance and maintenance["status"] == "Scheduled":
-        _ensure_maintenance_task(family_id, created_by, maintenance, db=db)
-    return maintenance
-
-
-def create_maintenance_record(family_id, appliance_id, created_by, data, source="manual"):
-    db = get_db()
-    try:
-        with db.transaction():
-            return _create_maintenance_record(
-                db, family_id, appliance_id, created_by, data, source
-            )
-    finally:
-        db.close()
-
-
-def _ensure_automatic_service_record(db, family_id, created_by, appliance):
-    service_date = appliance.get("next_service_date")
-    if not service_date:
-        pending_records = db.fetch_all(
-            """
-            SELECT id FROM maintenance_records
-            WHERE appliance_id = %s AND source = 'automatic'
-              AND maintenance_type = 'Scheduled' AND status = 'Scheduled'
-            """,
-            (appliance["id"],),
-        )
-        for record in pending_records:
-            linked_tasks = db.fetch_all(
-                "SELECT id, status FROM tasks WHERE maintenance_id = %s",
-                (record["id"],),
-            )
-            for task in linked_tasks:
-                if task["status"] in ("Completed", "In Progress"):
-                    db.execute(
-                        """
-                        UPDATE tasks SET maintenance_id = NULL,
-                            updated_at = CURRENT_TIMESTAMP
-                        WHERE id = %s AND maintenance_id = %s
-                        """,
-                        (task["id"], record["id"]),
-                    )
-                else:
-                    db.execute(
-                        "DELETE FROM tasks WHERE id = %s AND maintenance_id = %s",
-                        (task["id"], record["id"]),
-                    )
-            db.execute(
-                """
-                UPDATE maintenance_records
-                SET status = 'Cancelled', updated_at = CURRENT_TIMESTAMP
-                WHERE id = %s AND status = 'Scheduled'
-                """,
-                (record["id"],),
-            )
-        return None
-    service_date = str(service_date)[:10]
-    scheduled = db.fetch_one(
-        """
-        SELECT id FROM maintenance_records
-        WHERE appliance_id = %s AND source = 'automatic'
-          AND maintenance_type = 'Scheduled' AND status = 'Scheduled'
-          AND maintenance_date = %s
-        """,
-        (appliance["id"], service_date),
-    )
-    pending = scheduled or db.fetch_one(
-        """
-        SELECT id FROM maintenance_records
-        WHERE appliance_id = %s AND source = 'automatic'
-          AND maintenance_type = 'Scheduled' AND status = 'Scheduled'
-        ORDER BY id ASC LIMIT 1
-        """,
-        (appliance["id"],),
-    )
-    if pending:
-        record = _update_maintenance_record(
-            db, family_id, pending["id"], {"maintenance_date": service_date}
-        )
-        if record:
-            _ensure_maintenance_task(family_id, created_by, record, db=db)
-        return record
-
-    cancelled = db.fetch_one(
-        """
-        SELECT id FROM maintenance_records
-        WHERE appliance_id = %s AND source = 'automatic'
-          AND maintenance_type = 'Scheduled' AND status = 'Cancelled'
-          AND maintenance_date = %s
-        """,
-        (appliance["id"], service_date),
-    )
-    if cancelled:
+    if task:
         db.execute(
             """
-            UPDATE maintenance_records
-            SET status = 'Scheduled', reminder_dismissed = 0,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = %s AND status = 'Cancelled'
+            UPDATE tasks SET title = %s, description = %s, assigned_to = %s, assigned_name = %s,
+                             priority = %s, due_date = %s, updated_at = CURRENT_TIMESTAMP
+            WHERE id = %s
             """,
-            (cancelled["id"],),
+            (*details, task["id"]),
         )
-        record = _get_maintenance(db, family_id, cancelled["id"])
-        _ensure_maintenance_task(family_id, created_by, record, db=db)
-        return record
-
-    return _create_maintenance_record(
-        db,
-        family_id,
-        appliance["id"],
-        created_by,
-        {
-            "maintenance_type": "Scheduled",
-            "maintenance_date": service_date,
-            "status": "Scheduled",
-        },
-        source="automatic",
-    )
-
-
-def ensure_automatic_service_record(family_id, created_by, appliance, db=None):
-    owns_db = db is None
-    if owns_db:
-        db = get_db()
-    try:
-        if owns_db:
-            with db.transaction():
-                return _ensure_automatic_service_record(
-                    db, family_id, created_by, appliance
-                )
-        return _ensure_automatic_service_record(db, family_id, created_by, appliance)
-    finally:
-        if owns_db:
-            db.close()
-
-
-def _update_maintenance_record(db, family_id, maintenance_id, data):
-    existing = _get_maintenance(db, family_id, maintenance_id)
-    if not existing:
-        return None
-    if existing["status"] == "Completed":
-        raise ValueError("Completed maintenance records cannot be edited.")
-
-    maintenance_type = data.get("maintenance_type", existing["maintenance_type"])
-    maintenance_date = data.get(
-        "maintenance_date", str(existing["maintenance_date"])[:10]
-    )
-    duplicate = db.fetch_one(
-        """
-        SELECT id FROM maintenance_records
-        WHERE appliance_id = %s AND maintenance_date = %s
-          AND maintenance_type = %s AND id != %s
-        """,
-        (
-            existing["appliance_id"],
-            maintenance_date,
-            maintenance_type,
-            maintenance_id,
-        ),
-    )
-    if duplicate:
-        raise ValueError("A matching maintenance record already exists.")
-
+        return
     db.execute(
         """
-        UPDATE maintenance_records
-        SET maintenance_type = %s, maintenance_date = %s,
-            cost = %s, service_provider = %s, notes = %s,
-            updated_at = CURRENT_TIMESTAMP
-        WHERE id = %s
-        """,
-        (
-            maintenance_type,
-            maintenance_date,
-            data.get("cost", existing["cost"]),
-            (
-                data.get("service_provider", existing.get("service_provider") or "")
-                or ""
-            ).strip(),
-            (data.get("notes", existing.get("notes") or "") or "").strip(),
-            maintenance_id,
-        ),
-    )
-    updated = _get_maintenance(db, family_id, maintenance_id)
-    linked_task = db.fetch_one(
-        "SELECT id FROM tasks WHERE maintenance_id = %s AND family_id = %s",
-        (maintenance_id, family_id),
-    )
-    if linked_task:
-        update_task(
-            family_id,
-            linked_task["id"],
-            {"due_date": updated["maintenance_date"]},
-            db=db,
+        INSERT INTO tasks (
+            title, description, assigned_to, assigned_name, priority, due_date,
+            family_id, created_by, category, maintenance_id, is_auto_generated
         )
-    return updated
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 1)
+        """,
+        (*details, family_id, actor_id, TASK_CATEGORY, record["id"]),
+    )
 
 
-def update_maintenance_record(family_id, maintenance_id, data):
+def sync_appliance_tasks(db, family_id, appliance_id, actor_id):
+    """After an appliance changes (name, or who registered it), refresh its scheduled visits' tasks."""
+    rows = db.fetch_all(
+        RECORD_SELECT + RECORD_FROM + " WHERE mr.appliance_id = %s AND a.family_id = %s AND mr.status = %s",
+        (appliance_id, family_id, MAINTENANCE_STATUS_SCHEDULED),
+    )
+    for row in rows:
+        sync_maintenance_task(db, family_id, serialize_record(row), actor_id)
+
+
+def release_maintenance_tasks(db, record_filter_sql, params):
+    """Before records are deleted: drop their open tasks and unlink completed ones, which stay as history."""
+    record_ids = f"SELECT id FROM maintenance_records WHERE {record_filter_sql}"
+    db.execute(
+        f"DELETE FROM tasks WHERE is_auto_generated = 1 AND status != %s AND maintenance_id IN ({record_ids})",
+        (TASK_STATUS_COMPLETED, *params),
+    )
+    db.execute(f"UPDATE tasks SET maintenance_id = NULL WHERE maintenance_id IN ({record_ids})", params)
+
+
+def list_maintenance_records(family_id, appliance_id, list_params, *, status=None, maintenance_type=None):
+    """Returns (records, pagination), or None when the appliance is not in the family."""
     db = get_db()
     try:
-        with db.transaction():
-            return _update_maintenance_record(
-                db, family_id, maintenance_id, data
-            )
+        if not _appliance_in_family(db, family_id, appliance_id):
+            return None
+        from_sql = RECORD_FROM + " WHERE mr.appliance_id = %s AND a.family_id = %s"
+        params = (appliance_id, family_id)
+        if status:
+            status_sql, status_params = _display_status_filter(status, date.today().isoformat())
+            from_sql += status_sql
+            params += status_params
+        if maintenance_type:
+            from_sql += " AND mr.maintenance_type = %s"
+            params += (maintenance_type,)
+        rows, pagination = fetch_page(
+            db, select_sql=RECORD_SELECT, from_sql=from_sql, params=params, list_params=list_params
+        )
+        return [serialize_record(row) for row in rows], pagination
     finally:
         db.close()
 
 
-def complete_maintenance_record(family_id, maintenance_id, completed_by, data):
+def create_maintenance_record(family_id, appliance_id, actor_id, details):
+    """`details` holds RECORD_COLUMNS plus `status` (Scheduled or Completed) and `completion_date`.
+
+    Returns the record, or None when the appliance is not in the family.
+    """
     db = get_db()
     try:
         with db.transaction():
-            maintenance = _get_maintenance(db, family_id, maintenance_id)
-            if not maintenance:
+            if not _appliance_in_family(db, family_id, appliance_id):
                 return None
-            if maintenance["status"] == "Completed":
-                completion_date = (
-                    str(maintenance["completion_date"])[:10]
-                    if maintenance.get("completion_date")
-                    else date.today().isoformat()
-                )
-            else:
-                completion_date = data.get("completion_date") or date.today().isoformat()
-                service_provider = (
-                    data.get(
-                        "service_provider", maintenance.get("service_provider") or ""
-                    )
-                    or ""
-                ).strip()
-                notes = (
-                    data.get("notes", maintenance.get("notes") or "") or ""
-                ).strip()
-                db.execute(
-                    """
-                    UPDATE maintenance_records
-                    SET status = 'Completed', completion_date = %s, cost = %s,
-                        service_provider = %s, notes = %s,
-                        updated_at = CURRENT_TIMESTAMP
-                    WHERE id = %s
-                    """,
-                    (
-                        completion_date,
-                        data.get("cost", maintenance.get("cost")),
-                        service_provider,
-                        notes,
-                        maintenance_id,
-                    ),
-                )
-            appliance_id = maintenance["appliance_id"]
-            appliance = db.fetch_one(
-                """
-                SELECT id, name, service_interval_days
-                FROM appliances
-                WHERE id = %s AND family_id = %s
-                """,
-                (appliance_id, family_id),
+            is_completed = details["status"] == MAINTENANCE_STATUS_COMPLETED
+            record_id = db.execute(
+                f"INSERT INTO maintenance_records ({', '.join(RECORD_COLUMNS)}, status, completion_date, "
+                f"appliance_id, created_by) VALUES ({', '.join(['%s'] * len(RECORD_COLUMNS))}, %s, %s, %s, %s)",
+                (
+                    *(details[column] for column in RECORD_COLUMNS),
+                    details["status"],
+                    (details["completion_date"] or date.today().isoformat()) if is_completed else None,
+                    appliance_id,
+                    actor_id,
+                ),
             )
-            if not appliance:
-                raise RuntimeError("Maintenance appliance was not found in its family.")
+            record = serialize_record(_fetch_record(db, family_id, record_id))
+            sync_maintenance_task(db, family_id, record, actor_id)
+        return record
+    finally:
+        db.close()
 
-            interval = appliance.get("service_interval_days")
-            next_service_date = None
-            if (
-                maintenance["maintenance_type"] == "Scheduled"
-                and interval
-                and int(interval) > 0
-            ):
-                completion_day = _parse_date(completion_date)
-                if not completion_day:
-                    raise ValueError("Completion date must be a valid ISO date.")
-                next_service_date = (
-                    completion_day + timedelta(days=int(interval))
-                ).isoformat()
-                db.execute(
-                    """
-                    UPDATE appliances
-                    SET next_service_date = %s, updated_at = CURRENT_TIMESTAMP
-                    WHERE id = %s AND family_id = %s
-                    """,
-                    (next_service_date, appliance_id, family_id),
-                )
 
-            linked_task = db.fetch_one(
-                "SELECT id, status FROM tasks WHERE maintenance_id = %s AND family_id = %s",
-                (maintenance_id, family_id),
+def update_maintenance_record(family_id, record_id, actor_id, details):
+    """Full replace of RECORD_COLUMNS; a completed record may also correct its completion date."""
+    db = get_db()
+    try:
+        with db.transaction():
+            existing = _fetch_record(db, family_id, record_id)
+            if not existing:
+                return RECORD_NOT_FOUND, None
+            if existing["status"] == MAINTENANCE_STATUS_CANCELLED:
+                return RECORD_CANCELLED, None
+            completion_date = (
+                (details["completion_date"] or existing["completion_date"])
+                if existing["status"] == MAINTENANCE_STATUS_COMPLETED
+                else None
             )
-            if linked_task and linked_task["status"] != "Completed":
-                update_task(
-                    family_id,
-                    linked_task["id"],
-                    {"status": "Completed"},
-                    db=db,
-                )
+            assignments = ", ".join(f"{column} = %s" for column in RECORD_COLUMNS)
+            db.execute(
+                f"UPDATE maintenance_records SET {assignments}, completion_date = %s, "
+                "updated_at = CURRENT_TIMESTAMP WHERE id = %s",
+                (*(details[column] for column in RECORD_COLUMNS), completion_date, record_id),
+            )
+            record = serialize_record(_fetch_record(db, family_id, record_id))
+            sync_maintenance_task(db, family_id, record, actor_id)
+        return None, record
+    finally:
+        db.close()
 
-            if next_service_date:
-                next_appliance = dict(appliance)
-                next_appliance["next_service_date"] = next_service_date
-                _ensure_automatic_service_record(
-                    db, family_id, completed_by, next_appliance
-                )
 
-            return _get_maintenance(db, family_id, maintenance_id)
+def _change_scheduled_record(family_id, record_id, actor_id, assignments_sql, params):
+    db = get_db()
+    try:
+        with db.transaction():
+            existing = _fetch_record(db, family_id, record_id)
+            if not existing:
+                return RECORD_NOT_FOUND, None
+            if existing["status"] != MAINTENANCE_STATUS_SCHEDULED:
+                return RECORD_NOT_SCHEDULED, None
+            db.execute(
+                f"UPDATE maintenance_records SET {assignments_sql}, updated_at = CURRENT_TIMESTAMP WHERE id = %s",
+                (*params, record_id),
+            )
+            record = serialize_record(_fetch_record(db, family_id, record_id))
+            sync_maintenance_task(db, family_id, record, actor_id)
+        return None, record
+    finally:
+        db.close()
+
+
+def complete_maintenance_record(family_id, record_id, actor_id, details):
+    """Records what actually happened: `details` holds completion_date, cost, service_provider,
+    contact_number and notes, replacing what was planned."""
+    columns = ("cost", "service_provider", "contact_number", "notes")
+    return _change_scheduled_record(
+        family_id,
+        record_id,
+        actor_id,
+        "status = %s, completion_date = %s, " + ", ".join(f"{column} = %s" for column in columns),
+        (
+            MAINTENANCE_STATUS_COMPLETED,
+            details["completion_date"] or date.today().isoformat(),
+            *(details[column] for column in columns),
+        ),
+    )
+
+
+def cancel_maintenance_record(family_id, record_id, actor_id):
+    return _change_scheduled_record(family_id, record_id, actor_id, "status = %s", (MAINTENANCE_STATUS_CANCELLED,))
+
+
+def delete_maintenance_record(family_id, record_id):
+    db = get_db()
+    try:
+        with db.transaction():
+            if not _fetch_record(db, family_id, record_id):
+                return False
+            release_maintenance_tasks(db, "id = %s", (record_id,))
+            db.execute("DELETE FROM maintenance_records WHERE id = %s", (record_id,))
+        return True
     finally:
         db.close()

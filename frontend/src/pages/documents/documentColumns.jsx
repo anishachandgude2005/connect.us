@@ -1,6 +1,7 @@
 import Badge from '../../components/ui/Badge';
 import OptionalText from '../../components/ui/OptionalText';
-import { EXPIRY_STATUS_BADGE_VARIANT, EXPIRY_STATUS_LABEL } from '../../constants/documents';
+import { EXPIRY_STATUS_LABEL } from '../../constants/documents';
+import { EXPIRY_STATUS_BADGE_VARIANT } from '../../constants/expiry';
 import { formatDate, formatRelativeDays } from '../../utils/date';
 import DocumentRowActions from './DocumentRowActions';
 

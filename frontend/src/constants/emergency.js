@@ -16,7 +16,6 @@ export const EMERGENCY_STATUS_FILTER_OPTIONS = [
 export const CONTACT_NAME_MAX_LENGTH = 100;
 export const CONTACT_RELATIONSHIP_MAX_LENGTH = 15;
 export const MEDICAL_NOTES_MAX_LENGTH = 1000;
-export const PHONE_MAX_LENGTH = 20;
 
 // Emergency cards are larger than table rows, so a page holds fewer of them.
 export const EMERGENCY_PAGE_SIZE = 9;

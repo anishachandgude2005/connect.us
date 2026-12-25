@@ -494,6 +494,55 @@ a.btn-white {
   margin-top: 14px;
 }
 
+/* Appliances */
+.back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  align-self: flex-start;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+
+.back-link:hover,
+.cell-link:hover {
+  color: var(--purple-dark);
+}
+
+.cell-link {
+  color: inherit;
+}
+
+.cell-subtitle--danger {
+  color: var(--badge-danger-text);
+  font-weight: 600;
+}
+
+.data-table .cell-number {
+  text-align: right;
+  white-space: nowrap;
+}
+
+.detail-grid--overview {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px 24px;
+  padding-top: 0;
+  border-top: none;
+}
+
+@media (max-width: 900px) {
+  .detail-grid--overview {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+/* For values with no colour meaning: cancelled, not recorded. */
+.status-badge--neutral {
+  background-color: var(--bg-subtle);
+  color: var(--text-secondary);
+}
+
 /* A hint for a row of fields, placed after the row instead of under one field. */
 .field-hint--section {
   margin: -8px 0 15px;

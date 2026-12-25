@@ -1,13 +1,11 @@
-// Mirrors DOCUMENT_CATEGORIES, EXPIRY_STATUSES and EXPIRY_WARNING_DAYS in backend/config/constants.py.
+import { EXPIRY_STATUS } from './expiry';
+
+// Mirrors DOCUMENT_CATEGORIES and EXPIRY_STATUSES in backend/config/constants.py.
 export const DOCUMENT_CATEGORIES = ['Passport', 'Insurance', 'ID Card', 'Property', 'Medical', 'Vehicle', 'Financial', 'Other'];
 export const DOCUMENT_CATEGORY_DEFAULT = 'Other';
-export const EXPIRY_WARNING_DAYS = 30;
 
-export const EXPIRY_STATUS = {
-  valid: 'valid',
-  expiringSoon: 'expiring_soon',
-  expired: 'expired',
-};
+// Documents without an expiry date count as valid, so they never show "not available".
+const DOCUMENT_EXPIRY_STATUSES = [EXPIRY_STATUS.valid, EXPIRY_STATUS.expiringSoon, EXPIRY_STATUS.expired];
 
 export const EXPIRY_STATUS_LABEL = {
   [EXPIRY_STATUS.valid]: 'Valid',
@@ -15,15 +13,9 @@ export const EXPIRY_STATUS_LABEL = {
   [EXPIRY_STATUS.expired]: 'Expired',
 };
 
-export const EXPIRY_STATUS_BADGE_VARIANT = {
-  [EXPIRY_STATUS.valid]: 'success',
-  [EXPIRY_STATUS.expiringSoon]: 'warning',
-  [EXPIRY_STATUS.expired]: 'danger',
-};
-
 export const EXPIRY_STATUS_FILTER_OPTIONS = [
   { value: '', label: 'All' },
-  ...Object.values(EXPIRY_STATUS).map((status) => ({ value: status, label: EXPIRY_STATUS_LABEL[status] })),
+  ...DOCUMENT_EXPIRY_STATUSES.map((status) => ({ value: status, label: EXPIRY_STATUS_LABEL[status] })),
 ];
 
 // Mirror the limits in backend/routes/document_routes.py and config/validation.py.

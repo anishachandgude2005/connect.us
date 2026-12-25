@@ -9,4 +9,8 @@ export const QUERY_KEYS = {
   myEmergencyProfile: ['emergency', 'me'],
   documents: ['documents'],
   documentList: ['documents', 'list'],
+  appliances: ['appliances'],
+  applianceList: ['appliances', 'list'],
+  applianceDetail: ['appliances', 'detail'],
+  maintenanceRecords: ['appliances', 'maintenance'],
 };

@@ -7,8 +7,8 @@ import {
   DOCUMENT_CATEGORIES,
   DOCUMENT_NOTES_MAX_LENGTH,
   DOCUMENT_TITLE_MAX_LENGTH,
-  EXPIRY_WARNING_DAYS,
 } from '../../constants/documents';
+import { EXPIRY_WARNING_DAYS } from '../../constants/expiry';
 import { useCreateDocument, useUpdateDocument } from '../../hooks/useDocuments';
 import { todayInputValue } from '../../utils/date';
 import { toDocumentForm, toDocumentPayload, validateDocumentForm } from '../../utils/documents';
