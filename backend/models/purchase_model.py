@@ -91,12 +91,18 @@ def update_purchase_status(family_id, item_id, reviewer_name, data):
         db.close()
 
 
-def update_purchase_request(family_id, item_id, data):
+def update_purchase_request(family_id, item_id, data, requester_id=None):
     db = get_db()
     try:
+        requester_filter = ""
+        requester_params = ()
+        if requester_id is not None:
+            requester_filter = " AND requested_by = %s"
+            requester_params = (requester_id,)
         existing = db.fetch_one(
-            "SELECT * FROM purchase_requests WHERE id = %s AND family_id = %s",
-            (item_id, family_id),
+            "SELECT * FROM purchase_requests WHERE id = %s AND family_id = %s"
+            + requester_filter,
+            (item_id, family_id) + requester_params,
         )
         if not existing:
             return None
@@ -116,7 +122,8 @@ def update_purchase_request(family_id, item_id, data):
                 notes = %s,
                 updated_at = CURRENT_TIMESTAMP
             WHERE id = %s AND family_id = %s
-            """,
+            """
+            + requester_filter,
             (
                 data.get("item_name", existing["item_name"]).strip(),
                 data.get("product_url", existing.get("product_url") or "").strip(),
@@ -126,25 +133,33 @@ def update_purchase_request(family_id, item_id, data):
                 data.get("notes", existing.get("notes") or "").strip(),
                 item_id,
                 family_id,
-            ),
+            )
+            + requester_params,
         )
         return db.fetch_one("SELECT * FROM purchase_requests WHERE id = %s", (item_id,))
     finally:
         db.close()
 
 
-def delete_purchase_request(family_id, item_id):
+def delete_purchase_request(family_id, item_id, requester_id=None):
     db = get_db()
     try:
+        requester_filter = ""
+        requester_params = ()
+        if requester_id is not None:
+            requester_filter = " AND requested_by = %s"
+            requester_params = (requester_id,)
         existing = db.fetch_one(
-            "SELECT id FROM purchase_requests WHERE id = %s AND family_id = %s",
-            (item_id, family_id),
+            "SELECT id FROM purchase_requests WHERE id = %s AND family_id = %s"
+            + requester_filter,
+            (item_id, family_id) + requester_params,
         )
         if not existing:
             return False
         db.execute(
-            "DELETE FROM purchase_requests WHERE id = %s AND family_id = %s",
-            (item_id, family_id),
+            "DELETE FROM purchase_requests WHERE id = %s AND family_id = %s"
+            + requester_filter,
+            (item_id, family_id) + requester_params,
         )
         return True
     finally:

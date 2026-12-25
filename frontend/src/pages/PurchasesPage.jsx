@@ -22,7 +22,8 @@ const EMPTY_FORM = {
   notes: '',
 };
 
-export default function PurchasesPage({ searchQuery = '' }) {
+export default function PurchasesPage({ searchQuery = '', user }) {
+  const isAdmin = user?.role === 'Family admin';
   const [items, setItems] = useState([]);
   const [activeTab, setActiveTab] = useState('All');
   const [loading, setLoading] = useState(true);
@@ -303,7 +304,7 @@ export default function PurchasesPage({ searchQuery = '' }) {
                 </div>
 
                 <div className="card-actions">
-                  {item.status === 'Requested' && (
+                  {isAdmin && item.status === 'Requested' && (
                     <>
                       <button
                         type="button"
@@ -324,7 +325,7 @@ export default function PurchasesPage({ searchQuery = '' }) {
                     </>
                   )}
 
-                  {item.status === 'Approved' && (
+                  {isAdmin && item.status === 'Approved' && (
                     <button
                       type="button"
                       className="btn-dark"
@@ -334,7 +335,7 @@ export default function PurchasesPage({ searchQuery = '' }) {
                     </button>
                   )}
 
-                  {item.status === 'Ordered' && (
+                  {isAdmin && item.status === 'Ordered' && (
                     <>
                       <button
                         type="button"
@@ -355,13 +356,16 @@ export default function PurchasesPage({ searchQuery = '' }) {
                     </>
                   )}
 
-                  <button
-                    type="button"
-                    className="btn-danger-soft"
-                    onClick={() => handleDelete(item.id)}
-                  >
-                    Delete
-                  </button>
+                  {(isAdmin ||
+                    Number(item.requested_by) === Number(user?.id)) && (
+                    <button
+                      type="button"
+                      className="btn-danger-soft"
+                      onClick={() => handleDelete(item.id)}
+                    >
+                      Delete
+                    </button>
+                  )}
                 </div>
               </article>
             );

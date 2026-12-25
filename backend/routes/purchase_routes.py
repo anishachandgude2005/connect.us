@@ -1,5 +1,5 @@
 from flask import Blueprint, request, jsonify, g
-from config.auth_utils import auth_required
+from config.auth_utils import admin_required, auth_required
 from models.purchase_model import (
     create_purchase_request,
     delete_purchase_request,
@@ -45,14 +45,21 @@ def edit_purchase(item_id):
         return jsonify({"error": "No active family workspace."}), 400
 
     data = request.get_json() or {}
-    item = update_purchase_request(family_id, item_id, data)
+    requester_id = (
+        None
+        if g.current_user.get("role") == "Family admin"
+        else g.current_user["id"]
+    )
+    item = update_purchase_request(
+        family_id, item_id, data, requester_id=requester_id
+    )
     if not item:
         return jsonify({"error": "Purchase request not found."}), 404
     return jsonify({"purchase": item})
 
 
 @purchases_bp.route("/<int:item_id>/status", methods=["PATCH"])
-@auth_required
+@admin_required
 def change_purchase_status(item_id):
     family_id = g.current_user.get("family_id")
     if not family_id:
@@ -75,6 +82,13 @@ def remove_purchase(item_id):
     if not family_id:
         return jsonify({"error": "No active family workspace."}), 400
 
-    if not delete_purchase_request(family_id, item_id):
+    requester_id = (
+        None
+        if g.current_user.get("role") == "Family admin"
+        else g.current_user["id"]
+    )
+    if not delete_purchase_request(
+        family_id, item_id, requester_id=requester_id
+    ):
         return jsonify({"error": "Purchase request not found."}), 404
     return jsonify({"message": "Purchase request deleted."})
