@@ -14,6 +14,7 @@ import TasksPage from './pages/TasksPage';
 import PurchasesPage from './pages/PurchasesPage';
 import DocumentsPage from './pages/DocumentsPage';
 import AppliancesPage from './pages/AppliancesPage';
+import CalendarPage from './pages/CalendarPage';
 import { apiRequest, getStoredToken, saveToken } from './api';
 import './App.css';
 
@@ -208,6 +209,7 @@ function App() {
         isOpen={isSidebarOpen}
         onClose={() => setIsSidebarOpen(false)}
         familyName={family?.name}
+        user={user}
         onLogout={handleLogout}
       />
 
@@ -224,22 +226,26 @@ function App() {
             <Dashboard
               onNavigate={setActiveNav}
               searchQuery={searchQuery}
+              user={user}
             />
           ) : activeNav === 'members' ? (
             <FamilyMembersPage
               searchQuery={searchQuery}
               onFamilyUpdated={setFamily}
+              user={user}
             />
           ) : activeNav === 'emergency' ? (
-            <EmergencyProfilesPage searchQuery={searchQuery} />
+            <EmergencyProfilesPage searchQuery={searchQuery} user={user} />
           ) : activeNav === 'tasks' ? (
             <TasksPage searchQuery={searchQuery} />
           ) : activeNav === 'purchases' ? (
-            <PurchasesPage searchQuery={searchQuery} />
+            <PurchasesPage searchQuery={searchQuery} user={user} />
           ) : activeNav === 'documents' ? (
-            <DocumentsPage searchQuery={searchQuery} />
+            <DocumentsPage searchQuery={searchQuery} user={user} />
           ) : activeNav === 'appliances' ? (
-            <AppliancesPage searchQuery={searchQuery} />
+            <AppliancesPage searchQuery={searchQuery} user={user} />
+          ) : activeNav === 'calendar' ? (
+            <CalendarPage searchQuery={searchQuery} user={user} />
           ) : (
             <section className="module-placeholder card">
               <span className="status-badge status-badge--purple">
