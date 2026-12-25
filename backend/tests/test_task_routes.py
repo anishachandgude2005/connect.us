@@ -249,14 +249,19 @@ class TaskRouteTests(unittest.TestCase):
 
         self.assertEqual(self.request_as(MEMBER_ONE, "DELETE", f"/api/tasks/{task['id']}").status_code, 200)
 
-    def test_completing_stamps_completed_at_and_reopening_clears_it(self):
-        task = self.add_task()
-        completed = self.set_status(ADMIN, task["id"], "Completed").get_json()["task"]
+    def test_completing_stamps_when_and_who_and_reopening_clears_both(self):
+        task = self.add_task(assigned_to=MEMBER_ONE)
+        completed = self.set_status(MEMBER_ONE, task["id"], "Completed").get_json()["task"]
         self.assertIsNotNone(completed["completed_at"])
+        self.assertEqual(completed["completed_by"], MEMBER_ONE)
+        self.assertTrue(completed["completed_by_name"])
+        # Setting the same status again changes nothing, so the first completer stays.
         unchanged = self.set_status(ADMIN, task["id"], "Completed").get_json()["task"]
-        self.assertEqual(unchanged["completed_at"], completed["completed_at"])
+        self.assertEqual(
+            (unchanged["completed_at"], unchanged["completed_by"]), (completed["completed_at"], MEMBER_ONE)
+        )
         reopened = self.set_status(ADMIN, task["id"], "In Progress").get_json()["task"]
-        self.assertIsNone(reopened["completed_at"])
+        self.assertEqual((reopened["completed_at"], reopened["completed_by"], reopened["completed_by_name"]), (None, None, ""))
 
     def test_status_must_be_a_task_status(self):
         task = self.add_task()
@@ -294,16 +299,18 @@ class TaskRouteTests(unittest.TestCase):
             "Scheduled",
         )
 
-    def test_completing_a_visit_completes_its_task_with_a_timestamp(self):
+    def test_completing_a_visit_completes_its_task_by_whoever_recorded_it(self):
         _, record, task = self.add_maintenance_task()
         maintenance_model.complete_maintenance_record(
             FAMILY,
             record["id"],
+            ADMIN,
             {"completion_date": None, "cost": None, "service_provider": "", "contact_number": "", "notes": ""},
         )
         stored = self.stored_task(task["id"])
         self.assertEqual(stored["status"], "Completed")
         self.assertIsNotNone(stored["completed_at"])
+        self.assertEqual(stored["completed_by"], ADMIN)
 
     def test_only_admins_delete_automatic_tasks_and_saving_the_visit_brings_them_back(self):
         _, record, task = self.add_maintenance_task(appliance_owner=MEMBER_ONE)

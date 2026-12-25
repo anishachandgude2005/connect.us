@@ -26,7 +26,10 @@ export const CALENDAR_ITEM_TYPE_LABEL = {
 };
 
 export const CALENDAR_PARAMS = {
+  // 'YYYY-MM'; when missing, the selected day's month, or this month.
   month: 'month',
+  // 'YYYY-MM-DD', the day whose agenda shows; links to one day set only this.
+  day: 'day',
   // Comma-separated item types the viewer turned off; every type shows by default.
   hiddenTypes: 'hide',
 };

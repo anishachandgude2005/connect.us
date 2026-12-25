@@ -115,7 +115,7 @@ def edit_maintenance(maintenance_id):
 @admin_required
 def finish_maintenance(maintenance_id):
     return _record_response(*complete_maintenance_record(
-        g.current_user["family_id"], maintenance_id, _outcome_details(json_body())
+        g.current_user["family_id"], maintenance_id, g.current_user["id"], _outcome_details(json_body())
     ))
 
 

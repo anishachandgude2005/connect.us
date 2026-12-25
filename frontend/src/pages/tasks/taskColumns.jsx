@@ -21,7 +21,10 @@ function renderDue(task) {
     return (
       <>
         {dueDate}
-        <div className="cell-subtitle">Done {formatTimestamp(task.completed_at)}</div>
+        <div className="cell-subtitle">
+          Done {formatTimestamp(task.completed_at)}
+          {task.completed_by_name && ` by ${task.completed_by_name}`}
+        </div>
       </>
     );
   }

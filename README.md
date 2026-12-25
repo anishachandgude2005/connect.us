@@ -201,6 +201,20 @@ python app.py
 
 The Flask development server runs at `http://127.0.0.1:5000/`.
 
+#### Using MySQL
+
+By default the app uses SQLite (`backend/connect_us.db`) and creates its tables itself. To use MySQL instead, create the database from `database/schema.sql`, then set `DB_ENGINE=mysql` and the `DB_*` settings in `.env`. Run this from the repository root:
+
+```bash
+mysql -u root -p < database/schema.sql
+```
+
+A MySQL database created before 25 Dec 2026 needs one migration. It is safe to run more than once:
+
+```bash
+mysql -u root -p < database/migrate-2026-12-25-tasks-completed-by.sql
+```
+
 #### Daily reminders
 
 `send-reminders` runs these steps:

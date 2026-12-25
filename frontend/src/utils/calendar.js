@@ -1,16 +1,22 @@
 import { CALENDAR_ITEM_TYPES, EVENT_TYPE_DEFAULT, HIDDEN_TYPES_SEPARATOR } from '../constants/calendar';
-import { toDateKey } from './date';
+import { parseDateOnly, toDateKey } from './date';
 import { toFormText } from './format';
 
 const MONTH_PARAM_PATTERN = /^(\d{4})-(0[1-9]|1[0-2])$/;
 const DAYS_PER_WEEK = 7;
 
-/** The first day of the month a 'YYYY-MM' value names; this month when it is missing or invalid. */
-export function parseMonth(value, today = new Date()) {
+/** The first day of the month a 'YYYY-MM' value names; the month of `fallback` when it is missing or invalid. */
+export function parseMonth(value, fallback = new Date()) {
   const match = MONTH_PARAM_PATTERN.exec(value || '');
   return match
     ? new Date(Number(match[1]), Number(match[2]) - 1, 1)
-    : new Date(today.getFullYear(), today.getMonth(), 1);
+    : new Date(fallback.getFullYear(), fallback.getMonth(), 1);
+}
+
+/** A 'YYYY-MM-DD' value when it names a real day, else null ('2027-02-30' would roll into March). */
+export function parseDayParam(value) {
+  const date = parseDateOnly(value);
+  return date && toDateKey(date) === value ? value : null;
 }
 
 export function toMonthParam(monthStart) {

@@ -139,6 +139,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     priority VARCHAR(10) NOT NULL DEFAULT 'Medium',
     due_date DATE NULL,
     completed_at TIMESTAMP NULL,
+    -- Who marked it done: the assignee, an admin, or the admin who recorded its maintenance visit.
+    completed_by INT NULL,
     maintenance_id INT NULL,
     -- Renewal reminders: several over a document's life (one per expiry date), at most one open.
     document_id INT NULL,
@@ -151,6 +153,8 @@ CREATE TABLE IF NOT EXISTS tasks (
     FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE,
     FOREIGN KEY (assigned_to) REFERENCES users(id),
     FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
+    CONSTRAINT fk_tasks_completed_by
+        FOREIGN KEY (completed_by) REFERENCES users(id) ON DELETE SET NULL,
     CONSTRAINT fk_tasks_document
         FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE SET NULL,
     CONSTRAINT fk_tasks_maintenance

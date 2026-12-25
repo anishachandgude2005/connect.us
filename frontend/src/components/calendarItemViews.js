@@ -1,14 +1,15 @@
-import { CALENDAR_ITEM_TYPE } from '../../constants/calendar';
-import { applianceDetailPath, documentPath, taskPath } from '../../constants/routes';
-import { formatTime } from '../../utils/date';
+import { CALENDAR_ITEM_TYPE } from '../constants/calendar';
+import { applianceDetailPath, documentPath, taskPath } from '../constants/routes';
+import { formatTime } from '../utils/date';
 
 function joinParts(parts) {
   return parts.filter(Boolean).join(' · ');
 }
 
 /**
- * How each item type reads in a day's agenda, and where its title leads. Events have no path: they
- * live on this page, so admins edit them in place.
+ * How each calendar item reads in a list (the calendar's day agenda, the dashboard's Coming up),
+ * and where its title leads. Events have no page of their own: the calendar edits them in place,
+ * and other pages link to their day with calendarDayPath.
  */
 export const CALENDAR_ITEM_VIEW = {
   [CALENDAR_ITEM_TYPE.event]: {

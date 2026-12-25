@@ -1,10 +1,10 @@
 import { Link } from 'react-router';
+import { CALENDAR_ITEM_VIEW } from '../../components/calendarItemViews';
 import EmptyState from '../../components/ui/EmptyState';
 import Skeleton from '../../components/ui/Skeleton';
 import { CALENDAR_ITEM_TYPE } from '../../constants/calendar';
 import { calendarItemKey } from '../../utils/calendar';
 import { daysFromToday, formatLongDate, formatRelativeDays } from '../../utils/date';
-import { CALENDAR_ITEM_VIEW } from './calendarItemViews';
 
 const SKELETON_ROWS = 3;
 

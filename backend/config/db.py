@@ -169,6 +169,8 @@ def _init_sqlite_tables(conn):
             priority TEXT NOT NULL DEFAULT 'Medium',
             due_date TEXT,
             completed_at TEXT,
+            -- Who marked it done: the assignee, an admin, or the admin who recorded its maintenance visit.
+            completed_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
             maintenance_id INTEGER REFERENCES maintenance_records(id) ON DELETE SET NULL,
             document_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
             is_auto_generated INTEGER NOT NULL DEFAULT 0,

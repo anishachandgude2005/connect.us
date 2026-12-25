@@ -80,11 +80,11 @@ def _appliance_in_family(db, family_id, appliance_id):
     return db.fetch_one("SELECT id FROM appliances WHERE id = %s AND family_id = %s", (appliance_id, family_id))
 
 
-def sync_maintenance_task(db, family_id, record):
+def sync_maintenance_task(db, family_id, record, completed_by=None):
     """Keep a record's one task in step: open while Scheduled, done when Completed, gone when Cancelled.
 
     A task someone already completed from Tasks is left as it is. A deleted task comes back the
-    next time the record is saved while still Scheduled.
+    next time the record is saved while still Scheduled. `completed_by` is whoever recorded the visit.
     """
     task = db.fetch_one("SELECT id, status FROM tasks WHERE maintenance_id = %s", (record["id"],))
     is_open_task = task is not None and task["status"] != TASK_STATUS_COMPLETED
@@ -96,9 +96,9 @@ def sync_maintenance_task(db, family_id, record):
     if record["status"] == MAINTENANCE_STATUS_COMPLETED:
         if is_open_task:
             db.execute(
-                "UPDATE tasks SET status = %s, completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP "
-                "WHERE id = %s",
-                (TASK_STATUS_COMPLETED, task["id"]),
+                "UPDATE tasks SET status = %s, completed_at = CURRENT_TIMESTAMP, completed_by = %s, "
+                "updated_at = CURRENT_TIMESTAMP WHERE id = %s",
+                (TASK_STATUS_COMPLETED, completed_by, task["id"]),
             )
         return
     if task and not is_open_task:
@@ -227,7 +227,7 @@ def update_maintenance_record(family_id, record_id, details):
         db.close()
 
 
-def _change_scheduled_record(family_id, record_id, assignments_sql, params):
+def _change_scheduled_record(family_id, record_id, assignments_sql, params, actor_id=None):
     db = get_db()
     try:
         with db.transaction():
@@ -241,15 +241,15 @@ def _change_scheduled_record(family_id, record_id, assignments_sql, params):
                 (*params, record_id),
             )
             record = serialize_record(_fetch_record(db, family_id, record_id))
-            sync_maintenance_task(db, family_id, record)
+            sync_maintenance_task(db, family_id, record, completed_by=actor_id)
         return None, record
     finally:
         db.close()
 
 
-def complete_maintenance_record(family_id, record_id, details):
+def complete_maintenance_record(family_id, record_id, actor_id, details):
     """Records what actually happened: `details` holds completion_date, cost, service_provider,
-    contact_number and notes, replacing what was planned."""
+    contact_number and notes, replacing what was planned. The visit's task is completed by `actor_id`."""
     columns = ("cost", "service_provider", "contact_number", "notes")
     return _change_scheduled_record(
         family_id,
@@ -260,6 +260,7 @@ def complete_maintenance_record(family_id, record_id, details):
             details["completion_date"] or date.today().isoformat(),
             *(details[column] for column in columns),
         ),
+        actor_id=actor_id,
     )
 
 

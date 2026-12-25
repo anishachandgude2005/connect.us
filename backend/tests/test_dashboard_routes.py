@@ -195,8 +195,8 @@ class DashboardRouteTests(unittest.TestCase):
         self.insert("events", family_id=FAMILY, title="Diwali dinner", event_date=days_from_today(4), created_by=ADMIN, created_at=minutes_ago(4))
         task_id = self.add_task("Pay bill")
         self.db.execute(
-            "UPDATE tasks SET created_at = %s, status = 'Completed', completed_at = %s WHERE id = %s",
-            (minutes_ago(3), minutes_ago(2), task_id),
+            "UPDATE tasks SET created_at = %s, status = 'Completed', completed_at = %s, completed_by = %s WHERE id = %s",
+            (minutes_ago(3), minutes_ago(2), MEMBER_ONE, task_id),
         )
         meera_task = self.add_task("Meera's chore", assigned_to=MEMBER_TWO)
         self.db.execute("UPDATE tasks SET created_at = %s WHERE id = %s", (minutes_ago(1), meera_task))
@@ -207,7 +207,7 @@ class DashboardRouteTests(unittest.TestCase):
             [item["summary"] for item in activity],
             [
                 "Asha Sharma added the task “Meera's chore”",
-                "“Pay bill” was completed",
+                "Ravi Sharma completed “Pay bill”",
                 "Asha Sharma added the task “Pay bill”",
                 "Asha Sharma added the event “Diwali dinner”",
                 "Asha Sharma added a repair visit for “AC”",
@@ -222,6 +222,10 @@ class DashboardRouteTests(unittest.TestCase):
         self.assertEqual(member_activity[-1], "Asha Sharma approved “Air fryer”")
         purchase_items = [item for item in self.dashboard(MEMBER_ONE)["recent_activity"] if item["type"] == "purchase"]
         self.assertEqual({item["reference_id"] for item in purchase_items}, {purchase_id})
+
+        # A completer whose account is gone leaves no name, so the sentence names no one.
+        self.db.execute("UPDATE tasks SET completed_by = NULL WHERE id = %s", (task_id,))
+        self.assertIn("“Pay bill” was completed", [item["summary"] for item in self.dashboard()["recent_activity"]])
 
     def test_requires_sign_in_and_a_family(self):
         self.assertEqual(self.request_as(ADMIN, "/api/dashboard", authenticated=False).status_code, 401)

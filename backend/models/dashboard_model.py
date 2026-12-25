@@ -88,12 +88,12 @@ def _activity_sources(family_id, visibility):
             lambda row: f"{row['actor']} added the task “{row['title']}”",
         ),
         (
-            # Who ticked it off is not stored, so the sentence names no one.
+            # LEFT JOIN: completed_by is empty once that person's account is deleted.
             CALENDAR_ITEM_TASK,
-            "SELECT t.id AS reference_id, t.completed_at AS at, t.title FROM tasks t "
-            f"WHERE t.family_id = %s AND t.completed_at IS NOT NULL{visibility_sql}",
+            "SELECT t.id AS reference_id, t.completed_at AS at, t.title, u.full_name AS actor FROM tasks t "
+            f"LEFT JOIN users u ON u.id = t.completed_by WHERE t.family_id = %s AND t.completed_at IS NOT NULL{visibility_sql}",
             (family_id, *visibility_params),
-            lambda row: f"“{row['title']}” was completed",
+            lambda row: f"{row['actor']} completed “{row['title']}”" if row["actor"] else f"“{row['title']}” was completed",
         ),
         (
             CALENDAR_ITEM_DOCUMENT,

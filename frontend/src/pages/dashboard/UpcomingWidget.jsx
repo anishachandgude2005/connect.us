@@ -1,9 +1,9 @@
 import { Link } from 'react-router';
+import { CALENDAR_ITEM_VIEW } from '../../components/calendarItemViews';
 import { DASHBOARD_UPCOMING_DAYS } from '../../constants/dashboard';
-import { ROUTES } from '../../constants/routes';
+import { ROUTES, calendarDayPath } from '../../constants/routes';
 import { calendarItemKey } from '../../utils/calendar';
 import { daysFromToday, formatRelativeDays, parseDateOnly } from '../../utils/date';
-import { CALENDAR_ITEM_VIEW } from '../calendar/calendarItemViews';
 import DashboardWidget from './DashboardWidget';
 
 const WEEKDAY_FORMAT = { weekday: 'short' };
@@ -19,8 +19,8 @@ function UpcomingItem({ item }) {
           <span className="date-pill-weekday">{day?.toLocaleDateString('en-IN', WEEKDAY_FORMAT)}</span>
         </span>
         <span className="list-row-text">
-          {/* Events have no page of their own; they open on the calendar. */}
-          <Link to={view?.path?.(item) ?? ROUTES.calendar} className="list-row-title list-row-link">
+          {/* Events have no page of their own; they open their day on the calendar. */}
+          <Link to={view?.path?.(item) ?? calendarDayPath(item.date)} className="list-row-title list-row-link">
             {item.title}
           </Link>
           <span className="list-row-meta">{view?.describe(item)}</span>

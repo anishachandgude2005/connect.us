@@ -1,3 +1,5 @@
+import { CALENDAR_PARAMS } from './calendar';
+
 export const ROUTES = {
   landing: '/',
   login: '/login',
@@ -35,6 +37,11 @@ export function purchasePath(purchaseId) {
 /** A list page opened with its filters set, e.g. listPath(ROUTES.tasks, { status: 'Overdue' }). */
 export function listPath(route, filters) {
   return `${route}?${new URLSearchParams(filters)}`;
+}
+
+/** The calendar opened on a 'YYYY-MM-DD' day: its month, with that day's agenda showing. */
+export function calendarDayPath(day) {
+  return listPath(ROUTES.calendar, { [CALENDAR_PARAMS.day]: day });
 }
 
 export function applianceDetailPath(applianceId) {

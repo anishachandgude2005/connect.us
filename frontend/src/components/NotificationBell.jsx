@@ -131,7 +131,7 @@ export default function NotificationBell() {
     if (notification.status === NOTIFICATION_STATUS.unread) markRead.mutate(notification.id);
     closePanel();
     const toPath = NOTIFICATION_PATH[notification.notification_type];
-    if (toPath && notification.reference_id) navigate(toPath(notification.reference_id));
+    if (toPath && notification.reference_id) navigate(toPath(notification));
   }
 
   return (

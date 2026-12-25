@@ -127,7 +127,7 @@ class NotificationRouteTests(NotificationTestCase):
         self.assertEqual(body["pagination"]["total"], 2)
         self.assertEqual(
             set(body["notifications"][0]),
-            {"id", "title", "message", "notification_type", "status", "reference_id", "created_at", "read_at"},
+            {"id", "title", "message", "notification_type", "status", "reference_id", "event_date", "created_at", "read_at"},
         )
 
     def test_status_filter_and_unread_count(self):
@@ -391,6 +391,26 @@ class ReminderJobTests(NotificationTestCase):
         self.assertEqual([row["title"] for row in self.notifications_for(OUTSIDER)], ["Coming up: Elsewhere"])
 
         self.assertEqual(send_due_reminders()["event_notifications"], 0)
+
+    def test_an_event_reminder_names_the_date_it_is_about(self):
+        birthday = date.today() + timedelta(days=3)
+        event_id = self.add_event("Ravi's birthday", f"2000-{birthday:%m-%d}", is_recurring_yearly=1)
+        send_due_reminders()
+        task_notice = self.add_notification(ADMIN, "A task notice")
+
+        listed = self.request_as(ADMIN, "GET", "/api/notifications").get_json()["notifications"]
+        dates = {row["title"]: row["event_date"] for row in listed}
+        # This year's date, not the year 2000 the birthday was entered with.
+        self.assertEqual(dates, {"Coming up: Ravi's birthday": birthday.isoformat(), "A task notice": None})
+
+        [event_notice] = [row for row in listed if row["notification_type"] == "Event" and row["reference_id"] == event_id]
+        read = self.request_as(ADMIN, "PATCH", f"/api/notifications/{event_notice['id']}/read").get_json()["notification"]
+        self.assertEqual(read["event_date"], birthday.isoformat())
+
+        # A deleted event leaves the reminder without a date; its link falls back to the calendar.
+        self.db.execute("DELETE FROM events WHERE id = %s", (event_id,))
+        listed = self.request_as(ADMIN, "GET", "/api/notifications").get_json()["notifications"]
+        self.assertEqual({row["id"]: row["event_date"] for row in listed}, {event_notice["id"]: None, task_notice: None})
 
     def test_old_read_notifications_are_removed(self):
         old_read = self.add_notification(MEMBER_ONE, "Old and read", status="Read")

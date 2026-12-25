@@ -1,19 +1,26 @@
+from datetime import date, timedelta
+
 from config.constants import (
     NOTIFICATION_STATUS_READ,
     NOTIFICATION_STATUS_UNREAD,
     NOTIFICATION_TITLE_MAX_LENGTH,
+    NOTIFICATION_TYPE_EVENT,
     NOTIFICATION_TYPES,
 )
 from config.db import get_db
+from config.expiry import as_date_text
 from config.pagination import fetch_page
 from config.timestamps import to_utc_iso, utc_timestamp_days_ago
+from models.event_model import occurrences_between
 
 NOTIFICATION_SELECT = (
     "SELECT id, title, message, notification_type, status, reference_id, created_at, read_at"
 )
+# Long enough to reach a yearly event's next date from any day.
+NEXT_EVENT_DATE_SEARCH_DAYS = 366
 
 
-def serialize_notification(row):
+def serialize_notification(row, event_date=None):
     return {
         "id": row["id"],
         "title": row["title"],
@@ -21,9 +28,48 @@ def serialize_notification(row):
         "notification_type": row["notification_type"],
         "status": row["status"],
         "reference_id": row["reference_id"],
+        # The date an Event reminder is about, so its link opens that day; None for other types.
+        "event_date": event_date,
         "created_at": to_utc_iso(row["created_at"]),
         "read_at": to_utc_iso(row["read_at"]),
     }
+
+
+def _event_dates(db, rows):
+    """{notification id: 'YYYY-MM-DD'} for the Event reminders among `rows`.
+
+    A reminder stores only its event, so the date is the event's first one on or after the day
+    before the reminder was sent: created_at is UTC, and the job's local "today" can be a day
+    behind it. A yearly event's dates are a year apart, so that is the date the reminder meant.
+    There is none once the event is deleted or moved into the past.
+    """
+    event_rows = [row for row in rows if row["notification_type"] == NOTIFICATION_TYPE_EVENT and row["reference_id"]]
+    if not event_rows:
+        return {}
+    event_ids = sorted({row["reference_id"] for row in event_rows})
+    events = {
+        event["id"]: event
+        for event in db.fetch_all(
+            f"SELECT id, event_date, is_recurring_yearly FROM events WHERE id IN ({', '.join(['%s'] * len(event_ids))})",
+            tuple(event_ids),
+        )
+    }
+    dates = {}
+    for row in event_rows:
+        event = events.get(row["reference_id"])
+        if not event:
+            continue
+        start = date.fromisoformat(as_date_text(row["created_at"])) - timedelta(days=1)
+        end = start + timedelta(days=NEXT_EVENT_DATE_SEARCH_DAYS)
+        occurrences = occurrences_between(event["event_date"], event["is_recurring_yearly"], start, end)
+        if occurrences:
+            dates[row["id"]] = occurrences[0].isoformat()
+    return dates
+
+
+def _serialize_all(db, rows):
+    event_dates = _event_dates(db, rows)
+    return [serialize_notification(row, event_dates.get(row["id"])) for row in rows]
 
 
 def create_notification(db, user_id, notification_type, title, message, reference_id=None):
@@ -57,7 +103,7 @@ def list_notifications(user_id, list_params, *, status=None):
         rows, pagination = fetch_page(
             db, select_sql=NOTIFICATION_SELECT, from_sql=from_sql, params=params, list_params=list_params
         )
-        return [serialize_notification(row) for row in rows], pagination
+        return _serialize_all(db, rows), pagination
     finally:
         db.close()
 
@@ -84,7 +130,7 @@ def mark_notification_read(user_id, notification_id):
                 NOTIFICATION_SELECT + " FROM notifications WHERE id = %s AND user_id = %s",
                 (notification_id, user_id),
             )
-        return serialize_notification(row) if row else None
+        return _serialize_all(db, [row])[0] if row else None
     finally:
         db.close()
 

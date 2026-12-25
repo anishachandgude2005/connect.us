@@ -33,6 +33,7 @@ LINK_MAINTENANCE = "maintenance"
 TASK_SEARCH_COLUMNS = ("t.title", "t.description")
 TASK_SELECT = """
     SELECT t.id, t.title, t.description, t.status, t.priority, t.due_date, t.completed_at,
+           t.completed_by, completer.full_name AS completed_by_name,
            t.assigned_to, assignee.full_name AS assigned_name,
            t.created_by, creator.full_name AS created_by_name,
            t.is_auto_generated, t.document_id, d.title AS document_title,
@@ -43,6 +44,7 @@ TASK_FROM = """
     FROM tasks t
     LEFT JOIN users assignee ON assignee.id = t.assigned_to
     LEFT JOIN users creator ON creator.id = t.created_by
+    LEFT JOIN users completer ON completer.id = t.completed_by
     LEFT JOIN documents d ON d.id = t.document_id
     LEFT JOIN maintenance_records mr ON mr.id = t.maintenance_id
     LEFT JOIN appliances a ON a.id = mr.appliance_id
@@ -106,6 +108,8 @@ def serialize_task(row):
         "days_until_due": days_until_due,
         "is_overdue": row["status"] != TASK_STATUS_COMPLETED and days_until_due is not None and days_until_due < 0,
         "completed_at": to_utc_iso(row.get("completed_at")),
+        "completed_by": row.get("completed_by"),
+        "completed_by_name": row.get("completed_by_name") or "",
         "assigned_to": row["assigned_to"],
         "assigned_name": row.get("assigned_name") or "",
         "created_by": row.get("created_by"),
@@ -282,7 +286,7 @@ def update_task(family_id, task_id, user, details):
 
 
 def change_task_status(family_id, task_id, user, status):
-    """Sets the status, stamping completed_at on completion and clearing it when work resumes."""
+    """Sets the status, stamping completed_at and completed_by on completion and clearing them when work resumes."""
     if status not in TASK_STATUSES:
         raise ValueError(f"Unknown task status: {status}")
     db = get_db()
@@ -296,11 +300,12 @@ def change_task_status(family_id, task_id, user, status):
                 return denial, None
             if task["status"] == status:
                 return None, task
-            completed_at_sql = "CURRENT_TIMESTAMP" if status == TASK_STATUS_COMPLETED else "NULL"
+            is_completing = status == TASK_STATUS_COMPLETED
+            completed_at_sql = "CURRENT_TIMESTAMP" if is_completing else "NULL"
             db.execute(
-                f"UPDATE tasks SET status = %s, completed_at = {completed_at_sql}, updated_at = CURRENT_TIMESTAMP "
-                "WHERE id = %s AND family_id = %s",
-                (status, task_id, family_id),
+                f"UPDATE tasks SET status = %s, completed_at = {completed_at_sql}, completed_by = %s, "
+                "updated_at = CURRENT_TIMESTAMP WHERE id = %s AND family_id = %s",
+                (status, user["id"] if is_completing else None, task_id, family_id),
             )
             return None, _fetch_task(db, family_id, task_id)
     finally:

@@ -14,13 +14,14 @@ import {
   groupItemsByDate,
   isInMonth,
   monthRange,
+  parseDayParam,
   parseHiddenTypes,
   parseMonth,
   shiftMonth,
   toggleHiddenType,
   toMonthParam,
 } from '../../utils/calendar';
-import { formatMonth, todayInputValue } from '../../utils/date';
+import { formatMonth, parseDateOnly, todayInputValue } from '../../utils/date';
 import { isFamilyAdmin } from '../../utils/session';
 import CalendarLegend from './CalendarLegend';
 import DayAgenda from './DayAgenda';
@@ -32,13 +33,14 @@ const FORM_ACTIONS = [EVENT_ACTION.add, EVENT_ACTION.edit];
 
 export default function CalendarPage() {
   const { user } = useSession();
-  // The month and the hidden types live in the URL, so back and forward step through months.
-  const { filters, setFilter } = useListParams(Object.values(CALENDAR_PARAMS));
-  const month = parseMonth(filters[CALENDAR_PARAMS.month]);
+  // The month, the picked day and the hidden types live in the URL, so back and forward step through
+  // months and a link (a reminder, the dashboard) can open one day.
+  const { filters, setFilter, setFilters } = useListParams(Object.values(CALENDAR_PARAMS));
+  const selectedDay = parseDayParam(filters[CALENDAR_PARAMS.day]);
+  const month = parseMonth(filters[CALENDAR_PARAMS.month], parseDateOnly(selectedDay) ?? new Date());
   const range = monthRange(month);
   const calendarQuery = useCalendar(range);
   const deleteEvent = useDeleteEvent();
-  const [selectedDay, setSelectedDay] = useState(null);
   // null: closed; { action, event, date }: the dialog for that action (event is null when adding).
   const [dialog, setDialog] = useState(null);
 
@@ -60,9 +62,13 @@ export default function CalendarPage() {
     setFilter(CALENDAR_PARAMS.month, toMonthParam(shiftMonth(month, offset)));
   }
 
+  // Picking a day replaces the history entry, so back still steps through months, not clicks.
+  function selectDay(day) {
+    setFilters({ [CALENDAR_PARAMS.day]: day }, { replace: true });
+  }
+
   function showToday() {
-    setFilter(CALENDAR_PARAMS.month, '');
-    setSelectedDay(todayKey);
+    setFilters({ [CALENDAR_PARAMS.month]: '', [CALENDAR_PARAMS.day]: '' });
   }
 
   function closeDialog() {
@@ -131,7 +137,7 @@ export default function CalendarPage() {
               itemsByDate={itemsByDate}
               todayKey={todayKey}
               selectedDay={activeDay}
-              onSelectDay={setSelectedDay}
+              onSelectDay={selectDay}
               isLoading={calendarQuery.isPending}
               isRefreshing={calendarQuery.isPlaceholderData}
             />

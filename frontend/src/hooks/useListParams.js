@@ -39,5 +39,7 @@ export function useListParams(filterNames = []) {
     setPage: (page) => updateParams({ [PAGE_PARAM]: page > 1 ? page : '' }, { keepPage: true }),
     setSearch: (search) => updateParams({ [SEARCH_PARAM]: search.trim() }, { replace: true }),
     setFilter: (name, value) => updateParams({ [name]: value }),
+    // Several at once, in one history entry (or none, with replace).
+    setFilters: (changes, { replace = false } = {}) => updateParams(changes, { replace }),
   };
 }
