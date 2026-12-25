@@ -6,6 +6,8 @@ export const ROUTES = {
   signup: '/signup',
   verifyEmail: '/verify-email',
   changeEmail: '/verify-email/change-email',
+  // Opened from the email a family admin's "Add member" sends; mirrors ACCOUNT_SETUP_PATH in backend/config/constants.py.
+  setPassword: '/set-password',
   familySetup: '/family/setup',
   dashboard: '/dashboard',
   members: '/members',
@@ -18,6 +20,9 @@ export const ROUTES = {
   tasks: '/tasks',
   profile: '/profile',
 };
+
+// The set-password link's one-time token.
+export const SETUP_TOKEN_PARAM = 'token';
 
 // Tasks, documents and purchase requests have no page of their own: links open their list narrowed to one record.
 export const RECORD_PARAM = 'id';

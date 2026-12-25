@@ -1,6 +1,7 @@
 export const QUERY_KEYS = {
   session: ['session'],
   devVerificationCode: ['devVerificationCode'],
+  accountSetup: ['accountSetup'],
   family: ['family'],
   familyOverview: ['family', 'overview'],
   familyMembers: ['family', 'members'],

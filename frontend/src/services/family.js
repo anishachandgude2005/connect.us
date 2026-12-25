@@ -27,3 +27,16 @@ export function updateFamilyMember({ memberId, role, relation }) {
 export function removeFamilyMember(memberId) {
   return apiRequest(`/family/members/${memberId}`, { method: 'DELETE' });
 }
+
+/** An admin adds someone without an account; they get an email to verify their address and set a password. */
+export function addFamilyMember(details) {
+  return apiRequest('/family/members', { method: 'POST', body: details });
+}
+
+export function resendMemberInvite(memberId) {
+  return apiRequest(`/family/members/${memberId}/invite`, { method: 'POST' });
+}
+
+export function deleteFamily(confirmName) {
+  return apiRequest('/family', { method: 'DELETE', body: { confirm_name: confirmName } });
+}

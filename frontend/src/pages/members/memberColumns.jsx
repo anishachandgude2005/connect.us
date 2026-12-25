@@ -1,12 +1,11 @@
 import Avatar from '../../components/ui/Avatar';
-import Badge from '../../components/ui/Badge';
 import OptionalText from '../../components/ui/OptionalText';
 import RecordCell from '../../components/ui/RecordCell';
-import { ROLE_BADGE_VARIANT } from '../../constants/roles';
 import { formatDate } from '../../utils/date';
+import MemberRoleCell from './MemberRoleCell';
 import MemberRowActions from './MemberRowActions';
 
-/** `context`: { currentUserId, isAdmin, onEdit(member), onRemove(member) }. */
+/** `context`: { currentUserId, isAdmin, resendingMemberId, onEdit(member), onRemove(member), onResendInvite(member) }. */
 export const MEMBER_COLUMNS = [
   {
     key: 'member',
@@ -21,7 +20,7 @@ export const MEMBER_COLUMNS = [
   {
     key: 'role',
     header: 'Role',
-    render: (member) => <Badge variant={ROLE_BADGE_VARIANT[member.role]}>{member.role}</Badge>,
+    render: (member) => <MemberRoleCell member={member} />,
   },
   { key: 'relation', header: 'Relation', render: (member) => <OptionalText>{member.relation}</OptionalText> },
   { key: 'phone', header: 'Phone', render: (member) => <OptionalText>{member.phone}</OptionalText> },

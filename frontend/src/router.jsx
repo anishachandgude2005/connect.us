@@ -54,6 +54,9 @@ export const router = createBrowserRouter([
           },
         ],
       },
+      // Outside the session gates: the person setting up their account may open the link in a browser where
+      // someone else is signed in.
+      { path: ROUTES.setPassword, lazy: lazyPage(() => import('./pages/auth/SetPasswordPage')) },
       { path: '*', element: <Navigate to={ROUTES.landing} replace /> },
     ],
   },

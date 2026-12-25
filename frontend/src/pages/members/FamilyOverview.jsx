@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { PencilIcon, ShieldCheckIcon, UsersIcon } from '../../components/Icons';
+import { PencilIcon, PlusIcon, ShieldCheckIcon, UsersIcon } from '../../components/Icons';
 import { FamilyIllustration } from '../../components/Illustrations';
 import Button from '../../components/ui/Button';
 import ErrorState from '../../components/ui/ErrorState';
@@ -24,7 +24,8 @@ function OverviewSkeleton() {
   );
 }
 
-export default function FamilyOverview({ isAdmin }) {
+/** `onAddMember` opens the add-member form; the button shows to admins only. */
+export default function FamilyOverview({ isAdmin, onAddMember }) {
   const overview = useFamilyOverview();
   const { copied, copy } = useCopyToClipboard();
   const [isEditing, setIsEditing] = useState(false);
@@ -61,6 +62,9 @@ export default function FamilyOverview({ isAdmin }) {
               )}
               <Button variant="outlined" color="neutral" startIcon={PencilIcon} onClick={() => setIsEditing(true)}>
                 Edit family info
+              </Button>
+              <Button startIcon={PlusIcon} onClick={onAddMember}>
+                Add member
               </Button>
             </>
           )

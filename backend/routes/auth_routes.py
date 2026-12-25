@@ -8,13 +8,15 @@ from config.auth_utils import (
     validate_email,
     validate_password,
 )
-from config.constants import ROLE_ADMIN, VERIFICATION_CODE_TTL_MINUTES
+from config.constants import ACCOUNT_STATUS_INVITED, EMAIL_MAX_LENGTH, ROLE_ADMIN, VERIFICATION_CODE_TTL_MINUTES
 from config.mailer import send_email
 from config.validation import json_body, required_text
 from models.user_model import (
+    complete_account_setup,
     create_user,
     find_user_by_email,
     find_user_by_id,
+    find_user_by_setup_token,
     regenerate_verification_code,
     seconds_until_resend_allowed,
     serialize_user,
@@ -25,7 +27,11 @@ from models.family_model import get_family_by_id, serialize_family
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
-EMAIL_MAX_LENGTH = 180
+CODE_FORMAT_MESSAGE = "Enter the 6-digit verification code."
+EMAIL_ALREADY_VERIFIED_MESSAGE = "Your email is already verified."
+SETUP_LINK_INVALID_MESSAGE = (
+    "This link has expired or has already been used. Ask your family admin to send you a new one."
+)
 
 
 def _send_verification_code(email, code):
@@ -45,6 +51,28 @@ def _session_payload(user):
         "user": serialize_user(user),
         "family": serialize_family(family, include_invite_code=user.get("role") == ROLE_ADMIN),
     }
+
+
+def _verification_code(data):
+    """The submitted code, or '' when it is not 6 digits."""
+    code = str(data.get("code") or "").strip()
+    return code if len(code) == 6 and code.isdigit() else ""
+
+
+def _resend_cooldown_response(user):
+    """A 429 response while the user must still wait before another code is sent, else None."""
+    wait_seconds = seconds_until_resend_allowed(user)
+    if not wait_seconds:
+        return None
+    return (
+        jsonify(
+            {
+                "error": f"Please wait {wait_seconds} seconds before requesting another code.",
+                "retry_after": wait_seconds,
+            }
+        ),
+        429,
+    )
 
 
 def _valid_email(data):
@@ -72,7 +100,18 @@ def signup():
     if password != confirm_password:
         return jsonify({"error": "Passwords do not match."}), 400
 
-    if find_user_by_email(email):
+    existing = find_user_by_email(email)
+    if existing and existing["account_status"] == ACCOUNT_STATUS_INVITED:
+        return (
+            jsonify(
+                {
+                    "error": "You've already been added to a family. Set your password from the link in your "
+                    "invitation email, or ask your family admin to send a new one."
+                }
+            ),
+            409,
+        )
+    if existing:
         return jsonify({"error": "An account with this email already exists."}), 409
 
     user, code = create_user(full_name, email, password)
@@ -94,10 +133,9 @@ def signup():
 @auth_bp.route("/verify-email", methods=["POST"])
 @auth_required
 def verify_email():
-    code = str(json_body().get("code") or "").strip()
-
-    if len(code) != 6 or not code.isdigit():
-        return jsonify({"error": "Enter the 6-digit verification code."}), 400
+    code = _verification_code(json_body())
+    if not code:
+        return jsonify({"error": CODE_FORMAT_MESSAGE}), 400
 
     ok, err = verify_user_code(g.current_user["id"], code)
     if not ok:
@@ -111,19 +149,11 @@ def verify_email():
 @auth_required
 def resend_code():
     if g.current_user.get("is_verified"):
-        return jsonify({"error": "Your email is already verified."}), 409
+        return jsonify({"error": EMAIL_ALREADY_VERIFIED_MESSAGE}), 409
 
-    wait_seconds = seconds_until_resend_allowed(g.current_user)
-    if wait_seconds:
-        return (
-            jsonify(
-                {
-                    "error": f"Please wait {wait_seconds} seconds before requesting another code.",
-                    "retry_after": wait_seconds,
-                }
-            ),
-            429,
-        )
+    cooldown_response = _resend_cooldown_response(g.current_user)
+    if cooldown_response:
+        return cooldown_response
 
     code = regenerate_verification_code(g.current_user["id"])
     return jsonify(
@@ -183,6 +213,87 @@ def login():
         response.update(_send_verification_code(email, code))
 
     return jsonify(response)
+
+
+def _setup_token(data):
+    return str(data.get("token") or "").strip()
+
+
+# A set-password link has two steps: the code emailed with it verifies the address, then the person picks a password.
+# Every step is a POST that carries the link's token, which keeps it out of server logs.
+
+
+@auth_bp.route("/account-setup/details", methods=["POST"])
+def account_setup_details():
+    """Who a set-password link is for, so the page can greet them, and which step they are on."""
+    user = find_user_by_setup_token(_setup_token(json_body()))
+    if not user:
+        return jsonify({"error": SETUP_LINK_INVALID_MESSAGE}), 404
+
+    family = get_family_by_id(user["family_id"])
+    return jsonify(
+        {
+            "full_name": user["full_name"],
+            "email": user["email"],
+            "family_name": family["name"] if family else "",
+            "email_verified": bool(user["is_verified"]),
+        }
+    )
+
+
+@auth_bp.route("/account-setup/verify-email", methods=["POST"])
+def account_setup_verify_email():
+    data = json_body()
+    user = find_user_by_setup_token(_setup_token(data))
+    if not user:
+        return jsonify({"error": SETUP_LINK_INVALID_MESSAGE}), 404
+
+    code = _verification_code(data)
+    if not code:
+        return jsonify({"error": CODE_FORMAT_MESSAGE}), 400
+    ok, err = verify_user_code(user["id"], code)
+    if not ok:
+        return jsonify({"error": err}), 400
+    return jsonify({"message": "Email verified successfully.", "email_verified": True})
+
+
+@auth_bp.route("/account-setup/resend-code", methods=["POST"])
+def account_setup_resend_code():
+    user = find_user_by_setup_token(_setup_token(json_body()))
+    if not user:
+        return jsonify({"error": SETUP_LINK_INVALID_MESSAGE}), 404
+    if user["is_verified"]:
+        return jsonify({"error": EMAIL_ALREADY_VERIFIED_MESSAGE}), 409
+
+    cooldown_response = _resend_cooldown_response(user)
+    if cooldown_response:
+        return cooldown_response
+
+    code = regenerate_verification_code(user["id"])
+    return jsonify(
+        {"message": "A new verification code has been sent.", **_send_verification_code(user["email"], code)}
+    )
+
+
+@auth_bp.route("/account-setup", methods=["POST"])
+def account_setup():
+    """Sets the password of an account a family admin added, then signs the person in."""
+    data = json_body()
+    user = find_user_by_setup_token(_setup_token(data))
+    if not user:
+        return jsonify({"error": SETUP_LINK_INVALID_MESSAGE}), 404
+    if not user["is_verified"]:
+        return jsonify({"error": "Verify your email with the code we sent you before setting a password."}), 403
+
+    password = data.get("password") or ""
+    valid, message = validate_password(password)
+    if not valid:
+        return jsonify({"error": message}), 400
+    if password != (data.get("confirm_password") or ""):
+        return jsonify({"error": "Passwords do not match."}), 400
+
+    updated_user = complete_account_setup(user["id"], password)
+    return jsonify({"token": generate_token(updated_user["id"]), **_session_payload(updated_user)})
 
 
 @auth_bp.route("/me", methods=["GET"])

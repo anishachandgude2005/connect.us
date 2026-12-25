@@ -535,3 +535,27 @@ button.module-stat-card:hover .module-stat-chevron,
     display: none;
   }
 }
+
+/* Members: the role badge with an "Invite sent" badge beside it. */
+.member-role-cell {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* The notice after adding a member or resending their invitation, with its dismiss button. */
+.invite-sent-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.invite-sent-notice .alert-box {
+  flex: 1;
+  margin: 0;
+}
+
+/* Members: deleting the workspace, shown only to its creator and admins. */
+.danger-zone-card {
+  border-color: var(--badge-danger-bg);
+}

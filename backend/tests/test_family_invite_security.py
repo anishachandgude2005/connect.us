@@ -377,23 +377,34 @@ class FamilyInviteSecurityTests(unittest.TestCase):
         self.assertEqual(response.status_code, 409)
         self.assertEqual(self._family_id_of(1), 7)
 
-    def test_legacy_add_member_endpoint_is_removed(self):
+    # The old add-member endpoint let any member create verified accounts with a shared default password
+    # and pulled existing accounts into the family. Its replacement must do neither.
+    def test_only_admins_can_add_members(self):
         response = self.request_as(
-            1,
+            2,
             "POST",
             "/api/family/members",
-            json={
-                "full_name": "No Automatic Account",
-                "email": "no-auto-account@example.com",
-            },
+            json={"full_name": "No Automatic Account", "email": "no-auto-account@example.com"},
         )
-        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response.status_code, 403)
         self.assertIsNone(
             self.db.fetch_one(
                 "SELECT id FROM users WHERE email = %s",
                 ("no-auto-account@example.com",),
             )
         )
+
+    def test_adding_an_existing_account_does_not_take_it_over(self):
+        response = self.request_as(
+            1,
+            "POST",
+            "/api/family/members",
+            json={"full_name": "Renamed", "email": "JOINER@example.com"},
+        )
+        self.assertEqual(response.status_code, 409)
+        joiner = self.db.fetch_one("SELECT full_name, family_id FROM users WHERE id = %s", (3,))
+        self.assertEqual(joiner["full_name"], "New joiner")
+        self.assertIsNone(joiner["family_id"])
 
     # --- Verification and account status ---------------------------------------
 

@@ -2,15 +2,18 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { QUERY_KEYS } from '../constants/queryKeys';
 import { DEFAULT_PAGE_SIZE } from '../constants/ui';
 import {
+  addFamilyMember,
   createFamily,
+  deleteFamily,
   fetchFamilyMembers,
   fetchFamilyOverview,
   joinFamily,
   removeFamilyMember,
+  resendMemberInvite,
   updateFamily,
   updateFamilyMember,
 } from '../services/family';
-import { refreshSession, updateSession } from '../services/session';
+import { clearCachedRecords, refreshSession, updateSession } from '../services/session';
 
 function useInvalidateFamily() {
   const queryClient = useQueryClient();
@@ -77,5 +80,32 @@ export function useRemoveFamilyMember() {
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.documents }),
         queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dashboard }),
       ]),
+  });
+}
+
+export function useAddFamilyMember() {
+  const queryClient = useQueryClient();
+  const invalidateFamily = useInvalidateFamily();
+  return useMutation({
+    mutationFn: addFamilyMember,
+    // The new member also shows in the dashboard's member count.
+    onSuccess: () =>
+      Promise.all([invalidateFamily(), queryClient.invalidateQueries({ queryKey: QUERY_KEYS.dashboard })]),
+  });
+}
+
+export function useResendMemberInvite() {
+  return useMutation({ mutationFn: resendMemberInvite });
+}
+
+export function useDeleteFamily() {
+  return useMutation({
+    mutationFn: deleteFamily,
+    // The refreshed session has no family, so the route guard sends the user to create or join one;
+    // only then is the deleted family's data dropped, so the page isn't left refetching it.
+    onSuccess: async () => {
+      await refreshSession();
+      clearCachedRecords();
+    },
   });
 }

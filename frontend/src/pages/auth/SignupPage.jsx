@@ -9,22 +9,13 @@ import PasswordInput from '../../components/ui/PasswordInput';
 import { ROUTES } from '../../constants/routes';
 import { useSignup } from '../../hooks/useAuth';
 import { useFormFields } from '../../hooks/useFormFields';
-
-// Mirrors validate_password in backend/config/auth_utils.py.
-const PASSWORD_RULES = [
-  { label: '8+ characters', isMet: (password) => password.length >= 8 },
-  { label: 'Letter', isMet: (password) => /[A-Za-z]/.test(password) },
-  { label: 'Number', isMet: (password) => /\d/.test(password) },
-];
+import { getNewPasswordError } from '../../utils/password';
+import PasswordRules from './PasswordRules';
 
 function getSignupError({ fullName, email, password, confirmPassword }) {
   if (!fullName.trim()) return 'Full name is required.';
   if (!email.trim()) return 'Email address is required.';
-  if (!PASSWORD_RULES.every((rule) => rule.isMet(password))) {
-    return 'Use 8 or more characters, with a letter and a number.';
-  }
-  if (password !== confirmPassword) return 'Passwords do not match.';
-  return '';
+  return getNewPasswordError(password, confirmPassword);
 }
 
 export default function SignupPage() {
@@ -32,8 +23,6 @@ export default function SignupPage() {
   const { form, updateField } = useFormFields({ fullName: '', email: '', password: '', confirmPassword: '' });
   const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState('');
-
-  const passwordsMatch = form.password.length > 0 && form.password === form.confirmPassword;
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -124,21 +113,7 @@ export default function SignupPage() {
               value={form.confirmPassword}
               onChange={updateField('confirmPassword')}
             />
-            <div className="password-rules">
-              {PASSWORD_RULES.map((rule) => {
-                const met = rule.isMet(form.password);
-                return (
-                  <span key={rule.label} className={met ? 'password-rule--ok' : ''}>
-                    {met ? '✓' : '•'} {rule.label}
-                  </span>
-                );
-              })}
-              {form.confirmPassword && (
-                <span className={passwordsMatch ? 'password-rule--ok' : ''}>
-                  {passwordsMatch ? '✓ Passwords match' : '• Must match'}
-                </span>
-              )}
-            </div>
+            <PasswordRules password={form.password} confirmPassword={form.confirmPassword} />
 
             <Button type="submit" size="large" fullWidth loading={signup.isPending}>
               {signup.isPending ? 'Creating account…' : 'Create account'}

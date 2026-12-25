@@ -6,8 +6,16 @@ export function fetchSession() {
   return apiRequest('/auth/me');
 }
 
+// Everything cached except the session itself, so nothing loaded for one account is shown to another.
+export function clearCachedRecords() {
+  queryClient.removeQueries({
+    predicate: (query) => query.queryKey[0] !== QUERY_KEYS.session[0],
+  });
+}
+
 export function startSession({ token, user, family }, remember = true) {
   saveToken(token, remember);
+  clearCachedRecords();
   queryClient.setQueryData(QUERY_KEYS.session, { user, family: family || null });
 }
 
@@ -22,9 +30,7 @@ export function refreshSession() {
 export function endSession() {
   saveToken('');
   queryClient.setQueryData(QUERY_KEYS.session, null);
-  queryClient.removeQueries({
-    predicate: (query) => query.queryKey[0] !== QUERY_KEYS.session[0],
-  });
+  clearCachedRecords();
 }
 
 // The API returns the code only when EXPOSE_DEV_VERIFICATION_CODE is on (local dev without SMTP).
