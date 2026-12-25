@@ -33,7 +33,11 @@ export async function apiRequest(path, options = {}) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.error || 'Something went wrong. Please try again.');
+    const error = new Error(
+      data.error || 'Something went wrong. Please try again.'
+    );
+    error.status = res.status;
+    throw error;
   }
   return data;
 }

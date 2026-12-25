@@ -6,12 +6,10 @@ export default function VerifyEmailPage({
   user,
   devCode,
   onVerified,
-  onUserUpdated,
+  onChangeEmail,
   onDevCodeUpdate,
 }) {
   const [digits, setDigits] = useState(['', '', '', '', '', '']);
-  const [editingEmail, setEditingEmail] = useState(false);
-  const [newEmail, setNewEmail] = useState(user?.email || '');
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   const [loading, setLoading] = useState(false);
@@ -88,28 +86,8 @@ export default function VerifyEmailPage({
     }
   }
 
-  async function handleChangeEmail(e) {
-    e.preventDefault();
-    setError('');
-    setInfo('');
-    try {
-      const data = await apiRequest('/auth/change-email', {
-        method: 'POST',
-        body: JSON.stringify({ email: newEmail }),
-      });
-      onUserUpdated(data.user);
-      if (data.dev_verification_code) {
-        onDevCodeUpdate(data.dev_verification_code);
-      }
-      setEditingEmail(false);
-      setInfo('Email updated and verification code resent.');
-    } catch (err) {
-      setError(err.message);
-    }
-  }
-
   return (
-    <div className="public-shell">
+    <div className="public-shell verify-email-page">
       <header className="public-topbar public-topbar--centered">
         <div className="public-brand">
           <span className="brand-name-dark">Connect</span>
@@ -117,8 +95,8 @@ export default function VerifyEmailPage({
         </div>
       </header>
 
-      <main className="center-page-wrap">
-        <section className="center-card">
+      <main className="center-page-wrap verify-email-wrap">
+        <section className="center-card verify-email-card">
           <span className="pill-tag">ACCOUNT SETUP</span>
           <h1 className="auth-card-title">Verify Your Email</h1>
           <p className="auth-card-sub" style={{ marginBottom: '10px' }}>
@@ -129,31 +107,14 @@ export default function VerifyEmailPage({
             </strong>
           </p>
 
-          {!editingEmail ? (
-            <button
-              type="button"
-              className="text-link"
-              style={{ marginBottom: '18px', display: 'inline-block' }}
-              onClick={() => setEditingEmail(true)}
-            >
-              Change Email
-            </button>
-          ) : (
-            <form onSubmit={handleChangeEmail} style={{ marginBottom: '16px' }}>
-              <div className="invite-input-row">
-                <input
-                  type="email"
-                  className="form-input"
-                  value={newEmail}
-                  onChange={(e) => setNewEmail(e.target.value)}
-                  required
-                />
-                <button type="submit" className="btn-dark">
-                  Save
-                </button>
-              </div>
-            </form>
-          )}
+          <button
+            type="button"
+            className="text-link"
+            style={{ marginBottom: '18px', display: 'inline-block' }}
+            onClick={onChangeEmail}
+          >
+            Change Email
+          </button>
 
           {devCode && (
             <div className="alert-box alert-box--info">
@@ -165,7 +126,7 @@ export default function VerifyEmailPage({
 
           <form onSubmit={handleVerify}>
             <label className="form-label">Verification code</label>
-            <div className="otp-row">
+            <div className="otp-row verify-email-otp-row">
               {digits.map((digit, index) => (
                 <input
                   key={index}
@@ -175,7 +136,7 @@ export default function VerifyEmailPage({
                   type="text"
                   inputMode="numeric"
                   maxLength={6}
-                  className="otp-box"
+                  className="otp-box verify-email-otp-box"
                   value={digit}
                   onChange={(e) => handleDigitChange(index, e.target.value)}
                   onKeyDown={(e) => handleKeyDown(index, e)}

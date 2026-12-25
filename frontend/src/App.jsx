@@ -56,6 +56,7 @@ function App() {
     async function restoreSession() {
       const token = getStoredToken();
       if (!token) {
+        setAuthScreen('landing');
         setCheckingSession(false);
         return;
       }
@@ -66,18 +67,85 @@ function App() {
         if (!data.user.is_verified) {
           setAuthScreen('verify');
         } else if (!data.user.family_id) {
-          setAuthScreen('family-setup');
+          showFamilySetup(data.user);
         } else {
           setAuthScreen('app');
         }
-      } catch {
-        saveToken('');
+      } catch (error) {
+        if (error.status === 401) {
+          saveToken('');
+        }
+        setUser(null);
+        setFamily(null);
+        setDevCode('');
+        setAuthScreen('landing');
       } finally {
         setCheckingSession(false);
       }
     }
     restoreSession();
   }, []);
+
+  useEffect(() => {
+    function handleAuthHistoryPop(event) {
+      if (
+        event.state?.connectUsAuthScreen === 'family-setup' &&
+        user?.is_verified &&
+        !user.family_id
+      ) {
+        setAuthScreen('family-setup');
+      } else if (authScreen === 'family-setup') {
+        setAuthScreen(
+          !user ? 'landing' : user.family_id ? 'app' : 'verify'
+        );
+      }
+    }
+
+    window.addEventListener('popstate', handleAuthHistoryPop);
+    return () => window.removeEventListener('popstate', handleAuthHistoryPop);
+  }, [authScreen, user]);
+
+  function showFamilySetup(authenticatedUser) {
+    if (!authenticatedUser?.id) {
+      setAuthScreen('landing');
+      return;
+    }
+    if (!authenticatedUser.is_verified) {
+      setAuthScreen('verify');
+      return;
+    }
+    if (authenticatedUser.family_id) {
+      setActiveNav('dashboard');
+      setAuthScreen('app');
+      return;
+    }
+
+    if (window.history.state?.connectUsAuthScreen !== 'family-setup') {
+      window.history.pushState(
+        {
+          ...(window.history.state || {}),
+          connectUsAuthScreen: 'family-setup',
+        },
+        '',
+        window.location.href
+      );
+    }
+    setAuthScreen('family-setup');
+  }
+
+  function handleFamilySetupBack() {
+    if (window.history.state?.connectUsAuthScreen === 'family-setup') {
+      window.history.back();
+    } else {
+      setAuthScreen('verify');
+    }
+  }
+
+  function handleEmailChanged(data) {
+    setUser(data.user);
+    setDevCode(data.dev_verification_code || '');
+    setAuthScreen('verify');
+  }
 
   function handleAuthSuccess(data, remember = true) {
     saveToken(data.token, remember);
@@ -88,7 +156,7 @@ function App() {
     if (!data.user.is_verified) {
       setAuthScreen('verify');
     } else if (!data.user.family_id) {
-      setAuthScreen('family-setup');
+      showFamilySetup(data.user);
     } else {
       setActiveNav('dashboard');
       setAuthScreen('app');
@@ -100,7 +168,7 @@ function App() {
     setFamily(updatedFamily || null);
     setDevCode('');
     if (!updatedUser.family_id) {
-      setAuthScreen('family-setup');
+      showFamilySetup(updatedUser);
     } else {
       setActiveNav('dashboard');
       setAuthScreen('app');
@@ -165,13 +233,24 @@ function App() {
     );
   }
 
+  if (authScreen === 'change-email') {
+    return (
+      <SignupPage
+        user={user}
+        changeEmailMode
+        onCancelEmailChange={() => setAuthScreen('verify')}
+        onEmailChanged={handleEmailChanged}
+      />
+    );
+  }
+
   if (authScreen === 'verify') {
     return (
       <VerifyEmailPage
         user={user}
         devCode={devCode}
         onVerified={handleVerified}
-        onUserUpdated={setUser}
+        onChangeEmail={() => setAuthScreen('change-email')}
         onDevCodeUpdate={setDevCode}
       />
     );
@@ -182,6 +261,8 @@ function App() {
       <FamilySetupPage
         onFamilyCreated={handleFamilyCreated}
         onFamilyJoined={handleFamilyJoined}
+        onBack={handleFamilySetupBack}
+        onLogout={handleLogout}
       />
     );
   }

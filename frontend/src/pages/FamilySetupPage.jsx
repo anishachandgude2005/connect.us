@@ -4,7 +4,12 @@ import { apiRequest } from '../api';
 import { HomeIcon } from '../components/Icons';
 import { FamilyCouchIllustration } from '../components/Illustrations';
 
-export default function FamilySetupPage({ onFamilyCreated, onFamilyJoined }) {
+export default function FamilySetupPage({
+  onFamilyCreated,
+  onFamilyJoined,
+  onBack,
+  onLogout,
+}) {
   const [familyName, setFamilyName] = useState('');
   const [city, setCity] = useState('');
   const [inviteCode, setInviteCode] = useState('');
@@ -78,10 +83,26 @@ export default function FamilySetupPage({ onFamilyCreated, onFamilyJoined }) {
           <span className="pill-tag" style={{ marginBottom: 0 }}>
             Family setup
           </span>
+          <button
+            type="button"
+            className="text-link"
+            onClick={onLogout}
+          >
+            Log out
+          </button>
         </div>
       </header>
 
       <main className="family-setup-wrap">
+        <button
+          type="button"
+          className="public-nav-btn-outline family-setup-back"
+          onClick={onBack}
+          aria-label="Back to email verification"
+        >
+          &larr; Back
+        </button>
+
         <div className="family-setup-hero">
           <div>
             <span className="pill-tag">LET&apos;S MAKE IT A FAMILY</span>

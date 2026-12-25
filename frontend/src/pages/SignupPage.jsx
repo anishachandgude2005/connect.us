@@ -3,9 +3,16 @@ import '../styles/Auth.css';
 import { apiRequest } from '../api';
 import { FamilyCouchIllustration } from '../components/Illustrations';
 
-export default function SignupPage({ onNavigate, onAuthSuccess }) {
-  const [fullName, setFullName] = useState('');
-  const [email, setEmail] = useState('');
+export default function SignupPage({
+  onNavigate,
+  onAuthSuccess,
+  user,
+  changeEmailMode = false,
+  onEmailChanged,
+  onCancelEmailChange,
+}) {
+  const [fullName, setFullName] = useState(user?.full_name || '');
+  const [email, setEmail] = useState(changeEmailMode ? user?.email || '' : '');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -20,6 +27,22 @@ export default function SignupPage({ onNavigate, onAuthSuccess }) {
   async function handleSubmit(e) {
     e.preventDefault();
     setError('');
+
+    if (changeEmailMode) {
+      setLoading(true);
+      try {
+        const data = await apiRequest('/auth/change-email', {
+          method: 'POST',
+          body: JSON.stringify({ email: email.trim() }),
+        });
+        onEmailChanged(data);
+      } catch (err) {
+        setError(err.message);
+      } finally {
+        setLoading(false);
+      }
+      return;
+    }
 
     if (!fullName.trim()) {
       setError('Full name is required.');
@@ -59,23 +82,37 @@ export default function SignupPage({ onNavigate, onAuthSuccess }) {
         <button
           type="button"
           className="public-brand"
-          onClick={() => onNavigate('landing')}
+          onClick={() =>
+            changeEmailMode ? onCancelEmailChange() : onNavigate('landing')
+          }
         >
           <span className="brand-name-dark">Connect</span>
           <span className="brand-name-accent">.us</span>
         </button>
 
         <div className="public-nav-actions">
-          <span style={{ color: 'var(--text-secondary)' }}>
-            Already part of the family?
-          </span>
-          <button
-            type="button"
-            className="text-link"
-            onClick={() => onNavigate('login')}
-          >
-            Log in
-          </button>
+          {changeEmailMode ? (
+            <button
+              type="button"
+              className="text-link"
+              onClick={onCancelEmailChange}
+            >
+              Back to verification
+            </button>
+          ) : (
+            <>
+              <span style={{ color: 'var(--text-secondary)' }}>
+                Already part of the family?
+              </span>
+              <button
+                type="button"
+                className="text-link"
+                onClick={() => onNavigate('login')}
+              >
+                Log in
+              </button>
+            </>
+          )}
         </div>
       </header>
 
@@ -97,9 +134,13 @@ export default function SignupPage({ onNavigate, onAuthSuccess }) {
         </div>
 
         <section className="auth-card">
-          <h2 className="auth-card-title">Create your account</h2>
+          <h2 className="auth-card-title">
+            {changeEmailMode ? 'Change your email' : 'Create your account'}
+          </h2>
           <p className="auth-card-sub">
-            A more connected family starts here.
+            {changeEmailMode
+              ? 'Your account details and password will stay the same.'
+              : 'A more connected family starts here.'}
           </p>
 
           {error && <div className="alert-box alert-box--error">{error}</div>}
@@ -115,6 +156,7 @@ export default function SignupPage({ onNavigate, onAuthSuccess }) {
                 className="form-input"
                 placeholder="Enter your full name"
                 value={fullName}
+                readOnly={changeEmailMode}
                 onChange={(e) => setFullName(e.target.value)}
                 required
               />
@@ -135,61 +177,65 @@ export default function SignupPage({ onNavigate, onAuthSuccess }) {
               />
             </div>
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="signup-password">
-                Password
-              </label>
-              <div className="password-wrap">
-                <input
-                  id="signup-password"
-                  type={showPassword ? 'text' : 'password'}
-                  className="form-input"
-                  placeholder="Create a password"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  required
-                />
-                <button
-                  type="button"
-                  className="password-toggle"
-                  onClick={() => setShowPassword((prev) => !prev)}
-                >
-                  {showPassword ? 'Hide' : 'Show'}
-                </button>
-              </div>
-            </div>
+            {!changeEmailMode && (
+              <>
+                <div className="form-group">
+                  <label className="form-label" htmlFor="signup-password">
+                    Password
+                  </label>
+                  <div className="password-wrap">
+                    <input
+                      id="signup-password"
+                      type={showPassword ? 'text' : 'password'}
+                      className="form-input"
+                      placeholder="Create a password"
+                      value={password}
+                      onChange={(e) => setPassword(e.target.value)}
+                      required
+                    />
+                    <button
+                      type="button"
+                      className="password-toggle"
+                      onClick={() => setShowPassword((prev) => !prev)}
+                    >
+                      {showPassword ? 'Hide' : 'Show'}
+                    </button>
+                  </div>
+                </div>
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="signup-confirm">
-                Confirm password
-              </label>
-              <input
-                id="signup-confirm"
-                type={showPassword ? 'text' : 'password'}
-                className="form-input"
-                placeholder="Re-enter your password"
-                value={confirmPassword}
-                onChange={(e) => setConfirmPassword(e.target.value)}
-                required
-              />
+                <div className="form-group">
+                  <label className="form-label" htmlFor="signup-confirm">
+                    Confirm password
+                  </label>
+                  <input
+                    id="signup-confirm"
+                    type={showPassword ? 'text' : 'password'}
+                    className="form-input"
+                    placeholder="Re-enter your password"
+                    value={confirmPassword}
+                    onChange={(e) => setConfirmPassword(e.target.value)}
+                    required
+                  />
 
-              <div className="password-rules">
-                <span className={hasMinLength ? 'password-rule--ok' : ''}>
-                  {hasMinLength ? '✓' : '•'} 8+ characters
-                </span>
-                <span className={hasLetter ? 'password-rule--ok' : ''}>
-                  {hasLetter ? '✓' : '•'} Letter
-                </span>
-                <span className={hasNumber ? 'password-rule--ok' : ''}>
-                  {hasNumber ? '✓' : '•'} Number
-                </span>
-                {confirmPassword && (
-                  <span className={passwordsMatch ? 'password-rule--ok' : ''}>
-                    {passwordsMatch ? '✓ Passwords match' : '• Must match'}
-                  </span>
-                )}
-              </div>
-            </div>
+                  <div className="password-rules">
+                    <span className={hasMinLength ? 'password-rule--ok' : ''}>
+                      {hasMinLength ? '✓' : '•'} 8+ characters
+                    </span>
+                    <span className={hasLetter ? 'password-rule--ok' : ''}>
+                      {hasLetter ? '✓' : '•'} Letter
+                    </span>
+                    <span className={hasNumber ? 'password-rule--ok' : ''}>
+                      {hasNumber ? '✓' : '•'} Number
+                    </span>
+                    {confirmPassword && (
+                      <span className={passwordsMatch ? 'password-rule--ok' : ''}>
+                        {passwordsMatch ? '✓ Passwords match' : '• Must match'}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              </>
+            )}
 
             <button
               type="submit"
@@ -197,31 +243,41 @@ export default function SignupPage({ onNavigate, onAuthSuccess }) {
               disabled={loading}
               style={{ marginTop: '6px' }}
             >
-              {loading ? 'Creating account...' : 'Create account'}
+              {loading
+                ? changeEmailMode
+                  ? 'Updating email...'
+                  : 'Creating account...'
+                : changeEmailMode
+                  ? 'Update email and resend code'
+                  : 'Create account'}
             </button>
           </form>
 
-          <p className="auth-footer-switch">
-            Already have an account?{' '}
-            <button
-              type="button"
-              className="text-link"
-              onClick={() => onNavigate('login')}
-            >
-              Log in
-            </button>
-          </p>
-          <p
-            style={{
-              textAlign: 'center',
-              fontSize: '11.5px',
-              color: 'var(--text-muted)',
-              marginTop: '12px',
-              lineHeight: 1.5,
-            }}
-          >
-            By creating an account, you agree to our Terms of Service and Privacy Policy.
-          </p>
+          {!changeEmailMode && (
+            <>
+              <p className="auth-footer-switch">
+                Already have an account?{' '}
+                <button
+                  type="button"
+                  className="text-link"
+                  onClick={() => onNavigate('login')}
+                >
+                  Log in
+                </button>
+              </p>
+              <p
+                style={{
+                  textAlign: 'center',
+                  fontSize: '11.5px',
+                  color: 'var(--text-muted)',
+                  marginTop: '12px',
+                  lineHeight: 1.5,
+                }}
+              >
+                By creating an account, you agree to our Terms of Service and Privacy Policy.
+              </p>
+            </>
+          )}
         </section>
       </main>
 
