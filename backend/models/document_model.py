@@ -12,7 +12,7 @@ from config.expiry import as_date_text, days_until, expiry_counts, expiry_filter
 from config.pagination import fetch_page, search_filter
 from config.timestamps import to_utc_iso
 from config.validation import ValidationError
-from models.auto_task_model import auto_task_assignee
+from models.auto_task_model import auto_task_assignee, save_auto_task
 
 DOCUMENT_SEARCH_COLUMNS = ("d.title", "d.notes")
 DOCUMENT_SELECT = """
@@ -23,8 +23,6 @@ DOCUMENT_SELECT = """
 DOCUMENT_FROM = " FROM documents d LEFT JOIN users owner ON owner.id = d.owner_id"
 DOCUMENT_COLUMNS = ("title", "category", "owner_id", "issue_date", "expiry_date", "cloud_link", "notes")
 
-# The tasks module still shows a category; it goes when tasks are rebuilt (plan, module 6).
-RENEWAL_TASK_CATEGORY = "Document Renewal"
 OPEN_RENEWAL_TASK_SQL = (
     "SELECT id FROM tasks WHERE document_id = %s AND is_auto_generated = 1 AND status != %s"
 )
@@ -116,7 +114,7 @@ def _check_owner(db, family_id, owner_id):
         raise ValidationError("Choose a document owner from your family.")
 
 
-def _sync_renewal_task(db, family_id, document, actor_id):
+def _sync_renewal_task(db, family_id, document):
     """Keep at most one open renewal task per document, matching its current expiry date.
 
     Linked by document_id (not by title, so renaming a document keeps its task). A renewal
@@ -131,41 +129,28 @@ def _sync_renewal_task(db, family_id, document, actor_id):
 
     # The owner renews their own document; shared ones go to an admin.
     assignee = auto_task_assignee(db, family_id, document["owner_id"])
-    details = (
-        f"Renew {document['title']}",
-        f"{document['category']} document expires on {document['expiry_date']}. "
+    details = {
+        "title": f"Renew {document['title']}",
+        "description": f"{document['category']} document expires on {document['expiry_date']}. "
         "Renew it, then update the expiry date in Documents.",
-        assignee["id"] if assignee else None,
-        assignee["full_name"] if assignee else "",
-        PRIORITY_HIGH if document["expiry_status"] == EXPIRY_STATUS_EXPIRED else PRIORITY_MEDIUM,
-        document["expiry_date"],
-    )
-    if open_task:
-        db.execute(
-            """
-            UPDATE tasks SET title = %s, description = %s, assigned_to = %s, assigned_name = %s,
-                             priority = %s, due_date = %s, updated_at = CURRENT_TIMESTAMP
-            WHERE id = %s
-            """,
-            (*details, open_task["id"]),
+        "assigned_to": assignee["id"],
+        "priority": PRIORITY_HIGH if document["expiry_status"] == EXPIRY_STATUS_EXPIRED else PRIORITY_MEDIUM,
+        "due_date": document["expiry_date"],
+    }
+    if not open_task:
+        already_renewed = db.fetch_one(
+            "SELECT id FROM tasks WHERE document_id = %s AND is_auto_generated = 1 AND due_date = %s",
+            (document["id"], document["expiry_date"]),
         )
-        return
-
-    already_renewed = db.fetch_one(
-        "SELECT id FROM tasks WHERE document_id = %s AND is_auto_generated = 1 AND due_date = %s",
-        (document["id"], document["expiry_date"]),
-    )
-    if already_renewed:
-        return
-    db.execute(
-        """
-        INSERT INTO tasks (
-            title, description, assigned_to, assigned_name, priority, due_date,
-            family_id, created_by, category, document_id, is_auto_generated
-        )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 1)
-        """,
-        (*details, family_id, actor_id, RENEWAL_TASK_CATEGORY, document["id"]),
+        if already_renewed:
+            return
+    save_auto_task(
+        db,
+        family_id,
+        open_task["id"] if open_task else None,
+        details,
+        source_column="document_id",
+        source_id=document["id"],
     )
 
 
@@ -180,13 +165,13 @@ def create_document(family_id, actor_id, details):
                 (*(details[column] for column in DOCUMENT_COLUMNS), family_id, actor_id),
             )
             document = serialize_document(_fetch_document(db, family_id, document_id))
-            _sync_renewal_task(db, family_id, document, actor_id)
+            _sync_renewal_task(db, family_id, document)
         return document
     finally:
         db.close()
 
 
-def update_document(family_id, document_id, actor_id, details):
+def update_document(family_id, document_id, details):
     """Returns the updated document, or None when it is not in the family."""
     db = get_db()
     try:
@@ -200,7 +185,7 @@ def update_document(family_id, document_id, actor_id, details):
                 (*(details[column] for column in DOCUMENT_COLUMNS), document_id, family_id),
             )
             document = serialize_document(_fetch_document(db, family_id, document_id))
-            _sync_renewal_task(db, family_id, document, actor_id)
+            _sync_renewal_task(db, family_id, document)
         return document
     finally:
         db.close()

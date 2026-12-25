@@ -736,3 +736,41 @@ a.btn-white {
   opacity: 0.55;
   transition: opacity 0.15s ease;
 }
+
+/* Tasks: a status the viewer may change, styled like the badge it replaces. */
+.status-select {
+  padding: 5px 24px 5px 10px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  font-size: 11.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.status-select:focus-visible {
+  outline: none;
+  border-color: var(--purple-primary);
+  box-shadow: 0 0 0 3px rgba(118, 84, 181, 0.12);
+}
+
+.status-select--warning {
+  background-color: var(--badge-warning-bg);
+  color: var(--badge-warning-text);
+}
+
+.status-select--purple {
+  background-color: var(--badge-purple-bg);
+  color: var(--badge-purple-text);
+}
+
+/* Same colours as .status-badge--success. */
+.status-select--success {
+  background-color: #e6f6ee;
+  color: #1e7a4c;
+}
+
+/* A link inside muted cell text, which would otherwise look like plain text. */
+.cell-link--underline {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}

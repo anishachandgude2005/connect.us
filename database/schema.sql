@@ -132,13 +132,13 @@ CREATE TABLE IF NOT EXISTS tasks (
     family_id INT NOT NULL,
     title VARCHAR(200) NOT NULL,
     description TEXT,
-    assigned_to INT NULL,
-    assigned_name VARCHAR(120) DEFAULT '',
-    created_by INT NOT NULL,
-    status ENUM('Pending', 'In Progress', 'Completed') NOT NULL DEFAULT 'Pending',
-    priority ENUM('Low', 'Medium', 'High') NOT NULL DEFAULT 'Medium',
-    category VARCHAR(60) DEFAULT 'Household',
+    assigned_to INT NOT NULL,
+    -- NULL for tasks the app creates itself (is_auto_generated).
+    created_by INT NULL,
+    status VARCHAR(20) NOT NULL DEFAULT 'Pending',
+    priority VARCHAR(10) NOT NULL DEFAULT 'Medium',
     due_date DATE NULL,
+    completed_at TIMESTAMP NULL,
     maintenance_id INT NULL,
     -- Renewal reminders: several over a document's life (one per expiry date), at most one open.
     document_id INT NULL,
@@ -147,7 +147,10 @@ CREATE TABLE IF NOT EXISTS tasks (
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     -- A maintenance record has at most one task over its life.
     UNIQUE KEY uq_tasks_maintenance_id (maintenance_id),
+    KEY idx_tasks_family_due (family_id, due_date),
     FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE,
+    FOREIGN KEY (assigned_to) REFERENCES users(id),
+    FOREIGN KEY (created_by) REFERENCES users(id) ON DELETE SET NULL,
     CONSTRAINT fk_tasks_document
         FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE SET NULL,
     CONSTRAINT fk_tasks_maintenance

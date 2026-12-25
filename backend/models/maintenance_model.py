@@ -16,7 +16,7 @@ from config.db import get_db
 from config.expiry import as_date_text
 from config.pagination import fetch_page
 from config.timestamps import to_utc_iso
-from models.auto_task_model import auto_task_assignee
+from models.auto_task_model import auto_task_assignee, save_auto_task
 
 # Outcomes other than success; the routes turn each into its HTTP error.
 RECORD_NOT_FOUND = "not_found"
@@ -35,8 +35,6 @@ TASK_TITLE_FORMAT = {
     MAINTENANCE_TYPE_REPAIR: "Repair {appliance}",
     MAINTENANCE_TYPE_INSPECTION: "Inspect {appliance}",
 }
-# The tasks module still shows a category; it goes when tasks are rebuilt (plan, module 6).
-TASK_CATEGORY = "Appliance Service"
 
 
 def display_status(status, maintenance_date, today=None):
@@ -82,7 +80,7 @@ def _appliance_in_family(db, family_id, appliance_id):
     return db.fetch_one("SELECT id FROM appliances WHERE id = %s AND family_id = %s", (appliance_id, family_id))
 
 
-def sync_maintenance_task(db, family_id, record, actor_id):
+def sync_maintenance_task(db, family_id, record):
     """Keep a record's one task in step: open while Scheduled, done when Completed, gone when Cancelled.
 
     A task someone already completed from Tasks is left as it is. A deleted task comes back the
@@ -98,7 +96,8 @@ def sync_maintenance_task(db, family_id, record, actor_id):
     if record["status"] == MAINTENANCE_STATUS_COMPLETED:
         if is_open_task:
             db.execute(
-                "UPDATE tasks SET status = %s, updated_at = CURRENT_TIMESTAMP WHERE id = %s",
+                "UPDATE tasks SET status = %s, completed_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP "
+                "WHERE id = %s",
                 (TASK_STATUS_COMPLETED, task["id"]),
             )
         return
@@ -109,45 +108,32 @@ def sync_maintenance_task(db, family_id, record, actor_id):
     appliance = db.fetch_one("SELECT created_by FROM appliances WHERE id = %s", (record["appliance_id"],))
     assignee = auto_task_assignee(db, family_id, appliance["created_by"])
     provider = ", ".join(filter(None, (record["service_provider"], record["contact_number"])))
-    details = (
-        TASK_TITLE_FORMAT[record["maintenance_type"]].format(appliance=record["appliance_name"]),
-        f"{record['maintenance_type']} for {record['appliance_name']} on {record['maintenance_date']}."
+    details = {
+        "title": TASK_TITLE_FORMAT[record["maintenance_type"]].format(appliance=record["appliance_name"]),
+        "description": f"{record['maintenance_type']} for {record['appliance_name']} on {record['maintenance_date']}."
         + (f" Provider: {provider}." if provider else ""),
-        assignee["id"] if assignee else None,
-        assignee["full_name"] if assignee else "",
-        PRIORITY_HIGH if record["display_status"] == MAINTENANCE_STATUS_OVERDUE else PRIORITY_MEDIUM,
-        record["maintenance_date"],
-    )
-    if task:
-        db.execute(
-            """
-            UPDATE tasks SET title = %s, description = %s, assigned_to = %s, assigned_name = %s,
-                             priority = %s, due_date = %s, updated_at = CURRENT_TIMESTAMP
-            WHERE id = %s
-            """,
-            (*details, task["id"]),
-        )
-        return
-    db.execute(
-        """
-        INSERT INTO tasks (
-            title, description, assigned_to, assigned_name, priority, due_date,
-            family_id, created_by, category, maintenance_id, is_auto_generated
-        )
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 1)
-        """,
-        (*details, family_id, actor_id, TASK_CATEGORY, record["id"]),
+        "assigned_to": assignee["id"],
+        "priority": PRIORITY_HIGH if record["display_status"] == MAINTENANCE_STATUS_OVERDUE else PRIORITY_MEDIUM,
+        "due_date": record["maintenance_date"],
+    }
+    save_auto_task(
+        db,
+        family_id,
+        task["id"] if task else None,
+        details,
+        source_column="maintenance_id",
+        source_id=record["id"],
     )
 
 
-def sync_appliance_tasks(db, family_id, appliance_id, actor_id):
+def sync_appliance_tasks(db, family_id, appliance_id):
     """After an appliance changes (name, or who registered it), refresh its scheduled visits' tasks."""
     rows = db.fetch_all(
         RECORD_SELECT + RECORD_FROM + " WHERE mr.appliance_id = %s AND a.family_id = %s AND mr.status = %s",
         (appliance_id, family_id, MAINTENANCE_STATUS_SCHEDULED),
     )
     for row in rows:
-        sync_maintenance_task(db, family_id, serialize_record(row), actor_id)
+        sync_maintenance_task(db, family_id, serialize_record(row))
 
 
 def release_maintenance_tasks(db, record_filter_sql, params):
@@ -206,13 +192,13 @@ def create_maintenance_record(family_id, appliance_id, actor_id, details):
                 ),
             )
             record = serialize_record(_fetch_record(db, family_id, record_id))
-            sync_maintenance_task(db, family_id, record, actor_id)
+            sync_maintenance_task(db, family_id, record)
         return record
     finally:
         db.close()
 
 
-def update_maintenance_record(family_id, record_id, actor_id, details):
+def update_maintenance_record(family_id, record_id, details):
     """Full replace of RECORD_COLUMNS; a completed record may also correct its completion date."""
     db = get_db()
     try:
@@ -234,13 +220,13 @@ def update_maintenance_record(family_id, record_id, actor_id, details):
                 (*(details[column] for column in RECORD_COLUMNS), completion_date, record_id),
             )
             record = serialize_record(_fetch_record(db, family_id, record_id))
-            sync_maintenance_task(db, family_id, record, actor_id)
+            sync_maintenance_task(db, family_id, record)
         return None, record
     finally:
         db.close()
 
 
-def _change_scheduled_record(family_id, record_id, actor_id, assignments_sql, params):
+def _change_scheduled_record(family_id, record_id, assignments_sql, params):
     db = get_db()
     try:
         with db.transaction():
@@ -254,20 +240,19 @@ def _change_scheduled_record(family_id, record_id, actor_id, assignments_sql, pa
                 (*params, record_id),
             )
             record = serialize_record(_fetch_record(db, family_id, record_id))
-            sync_maintenance_task(db, family_id, record, actor_id)
+            sync_maintenance_task(db, family_id, record)
         return None, record
     finally:
         db.close()
 
 
-def complete_maintenance_record(family_id, record_id, actor_id, details):
+def complete_maintenance_record(family_id, record_id, details):
     """Records what actually happened: `details` holds completion_date, cost, service_provider,
     contact_number and notes, replacing what was planned."""
     columns = ("cost", "service_provider", "contact_number", "notes")
     return _change_scheduled_record(
         family_id,
         record_id,
-        actor_id,
         "status = %s, completion_date = %s, " + ", ".join(f"{column} = %s" for column in columns),
         (
             MAINTENANCE_STATUS_COMPLETED,
@@ -277,8 +262,8 @@ def complete_maintenance_record(family_id, record_id, actor_id, details):
     )
 
 
-def cancel_maintenance_record(family_id, record_id, actor_id):
-    return _change_scheduled_record(family_id, record_id, actor_id, "status = %s", (MAINTENANCE_STATUS_CANCELLED,))
+def cancel_maintenance_record(family_id, record_id):
+    return _change_scheduled_record(family_id, record_id, "status = %s", (MAINTENANCE_STATUS_CANCELLED,))
 
 
 def delete_maintenance_record(family_id, record_id):

@@ -162,13 +162,13 @@ def _init_sqlite_tables(conn):
             family_id INTEGER NOT NULL,
             title TEXT NOT NULL,
             description TEXT DEFAULT '',
-            assigned_to INTEGER,
-            assigned_name TEXT DEFAULT '',
-            created_by INTEGER NOT NULL,
+            assigned_to INTEGER NOT NULL REFERENCES users(id),
+            -- NULL for tasks the app creates itself (is_auto_generated).
+            created_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
             status TEXT NOT NULL DEFAULT 'Pending',
             priority TEXT NOT NULL DEFAULT 'Medium',
-            category TEXT DEFAULT 'Household',
             due_date TEXT,
+            completed_at TEXT,
             maintenance_id INTEGER REFERENCES maintenance_records(id) ON DELETE SET NULL,
             document_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
             is_auto_generated INTEGER NOT NULL DEFAULT 0,
@@ -247,6 +247,8 @@ def _init_sqlite_tables(conn):
 
         -- A maintenance record has at most one task over its life.
         CREATE UNIQUE INDEX IF NOT EXISTS uq_tasks_maintenance_id ON tasks (maintenance_id);
+
+        CREATE INDEX IF NOT EXISTS idx_tasks_family_due ON tasks (family_id, due_date);
 
         CREATE TABLE IF NOT EXISTS events (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

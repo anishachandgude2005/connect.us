@@ -267,9 +267,9 @@ class DocumentReminderCompatibilityTests(unittest.TestCase):
 
         db = KeepOpenDBConnection(connection, is_sqlite=True)
         db.execute(
-            "INSERT INTO users (id, full_name, email, password_hash, family_id) "
-            "VALUES (%s, %s, %s, %s, %s)",
-            (5, "Test User", "test@example.com", "unused", 7),
+            "INSERT INTO users (id, full_name, email, password_hash, family_id, role) "
+            "VALUES (%s, %s, %s, %s, %s, %s)",
+            (5, "Test User", "test@example.com", "unused", 7, "Family admin"),
         )
         with patch("models.document_model.get_db", return_value=db):
             document = document_model.create_document(

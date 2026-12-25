@@ -90,9 +90,7 @@ def add_appliance():
 @appliances_bp.route("/<int:appliance_id>", methods=["PUT"])
 @admin_required
 def edit_appliance(appliance_id):
-    appliance = update_appliance(
-        g.current_user["family_id"], appliance_id, g.current_user["id"], _appliance_details(json_body())
-    )
+    appliance = update_appliance(g.current_user["family_id"], appliance_id, _appliance_details(json_body()))
     if not appliance:
         return _appliance_not_found()
     return jsonify({"appliance": appliance})

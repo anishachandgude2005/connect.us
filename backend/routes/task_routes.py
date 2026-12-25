@@ -1,183 +1,152 @@
-from flask import Blueprint, request, jsonify, g
-from config.auth_utils import auth_required
+from flask import Blueprint, g, jsonify, request
+
+from config.auth_utils import family_required
+from config.constants import (
+    NOTES_MAX_LENGTH,
+    PRIORITIES,
+    PRIORITY_MEDIUM,
+    TASK_FILTER_STATUSES,
+    TASK_ORIGINS,
+    TASK_STATUS_COMPLETED,
+    TASK_STATUSES,
+)
+from config.pagination import parse_list_params
+from config.validation import (
+    json_body,
+    one_of,
+    optional_date,
+    optional_id,
+    optional_text,
+    required_text,
+)
 from models.task_model import (
+    PRIORITY_RANK_SQL,
+    TASK_ASSIGNEE_LOCKED,
+    TASK_AUTO_LOCKED,
+    TASK_NOT_ASSIGNEE,
+    TASK_NOT_CREATOR,
+    TASK_NOT_FOUND,
+    change_task_status,
     create_task,
+    delete_denial,
     delete_task,
-    get_task_by_id,
+    edit_denial,
     list_tasks,
+    status_denial,
     update_task,
 )
 
 tasks_bp = Blueprint("tasks", __name__, url_prefix="/api/tasks")
 
+SORTABLE_COLUMNS = {
+    # Open work first, soonest due first, undated last.
+    "due_date": (
+        f"CASE WHEN t.status = '{TASK_STATUS_COMPLETED}' THEN 1 ELSE 0 END, "
+        "CASE WHEN t.due_date IS NULL THEN 1 ELSE 0 END, t.due_date"
+    ),
+    "priority": PRIORITY_RANK_SQL,
+    "created_at": "t.created_at",
+}
+OUTCOME_ERRORS = {
+    TASK_NOT_FOUND: ("Task not found.", 404),
+    TASK_NOT_CREATOR: ("You can only change tasks you created.", 403),
+    TASK_NOT_ASSIGNEE: ("You can only update tasks assigned to you.", 403),
+    TASK_ASSIGNEE_LOCKED: ("Only an admin can assign a task to someone else.", 403),
+    TASK_AUTO_LOCKED: (
+        "This task was added automatically. Change its document or maintenance visit instead.",
+        409,
+    ),
+}
 
-def _is_admin(user):
-    return user.get("role") == "Family admin"
+
+def _error_response(outcome):
+    message, status_code = OUTCOME_ERRORS[outcome]
+    return jsonify({"error": message}), status_code
 
 
-def _task_owner(user, task):
-    user_id = user["id"]
-    return (
-        task.get("created_by") == user_id
-        and task.get("assigned_to") == user_id
-    )
+def _with_permissions(task):
+    user = g.current_user
+    return {
+        **task,
+        "can_edit": edit_denial(user, task) is None,
+        "can_delete": delete_denial(user, task) is None,
+        "can_change_status": status_denial(user, task) is None,
+    }
 
 
-def _can_update_status(user, task):
-    return task.get("assigned_to") == user["id"]
+def _task_response(outcome, task, status_code=200):
+    if outcome:
+        return _error_response(outcome)
+    return jsonify({"task": _with_permissions(task)}), status_code
+
+
+def _task_details(data):
+    priority = optional_text(data, "priority", "Priority", 10) or PRIORITY_MEDIUM
+    return {
+        "title": required_text(data, "title", "Task title", 200),
+        "description": optional_text(data, "description", "Description", NOTES_MAX_LENGTH),
+        "assigned_to": optional_id(data, "assigned_to", "Assignee"),
+        "priority": one_of(priority, PRIORITIES, "Priority"),
+        "due_date": optional_date(data, "due_date", "Due date"),
+    }
 
 
 @tasks_bp.route("", methods=["GET"])
-@auth_required
+@family_required
 def get_tasks():
-    family_id = g.current_user.get("family_id")
-    if not family_id:
-        return jsonify({"tasks": []})
-    status_filter = request.args.get("status")
-    tasks = list_tasks(
-        family_id,
-        status_filter=status_filter,
-        user_id=g.current_user["id"],
-        is_admin=_is_admin(g.current_user),
+    list_params = parse_list_params(request.args, SORTABLE_COLUMNS, "due_date", tiebreaker="t.id")
+    status = request.args.get("status") or None
+    if status:
+        one_of(status, TASK_FILTER_STATUSES, "status")
+    priority = request.args.get("priority") or None
+    if priority:
+        one_of(priority, PRIORITIES, "priority")
+    origin = request.args.get("origin") or None
+    if origin:
+        one_of(origin, TASK_ORIGINS, "origin")
+
+    tasks, pagination, summary = list_tasks(
+        g.current_user["family_id"],
+        g.current_user,
+        list_params,
+        status=status,
+        priority=priority,
+        assigned_to=optional_id(request.args, "assigned_to", "Assignee"),
+        origin=origin,
     )
-    return jsonify({"tasks": tasks})
+    return jsonify({
+        "tasks": [_with_permissions(task) for task in tasks],
+        "pagination": pagination,
+        "summary": summary,
+    })
 
 
 @tasks_bp.route("", methods=["POST"])
-@auth_required
+@family_required
 def add_task():
-    family_id = g.current_user.get("family_id")
-    if not family_id:
-        return jsonify({"error": "Create or join a family first."}), 400
-
-    data = request.get_json() or {}
-    if not (data.get("title") or "").strip():
-        return jsonify({"error": "Task title is required."}), 400
-
-    is_admin = _is_admin(g.current_user)
-    if not is_admin:
-        requested_assignee = data.get("assigned_to")
-        if requested_assignee not in (None, ""):
-            if isinstance(requested_assignee, bool):
-                return jsonify({"error": "Invalid assigned user."}), 400
-            try:
-                requested_assignee = int(requested_assignee)
-            except (OverflowError, TypeError, ValueError):
-                return jsonify({"error": "Invalid assigned user."}), 400
-            if requested_assignee != g.current_user["id"]:
-                return jsonify({"error": "Members can only create tasks assigned to themselves."}), 403
-        data["assigned_to"] = g.current_user["id"]
-        data["status"] = "Pending"
-
-    if data.get("status", "Pending") not in ("Pending", "In Progress", "Completed"):
-        return jsonify({"error": "Invalid task status."}), 400
-
-    try:
-        task = create_task(family_id, g.current_user["id"], data)
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
-    return jsonify({"task": task}), 201
+    """Admins assign anyone in the family; members add tasks for themselves."""
+    outcome, task = create_task(g.current_user["family_id"], g.current_user, _task_details(json_body()))
+    return _task_response(outcome, task, 201)
 
 
 @tasks_bp.route("/<int:task_id>", methods=["PUT"])
-@auth_required
+@family_required
 def edit_task(task_id):
-    family_id = g.current_user.get("family_id")
-    if not family_id:
-        return jsonify({"error": "No active family workspace."}), 400
-
-    data = request.get_json() or {}
-    user = g.current_user
-    is_admin = _is_admin(user)
-    existing = get_task_by_id(family_id, task_id)
-    if not existing:
-        return jsonify({"error": "Task not found."}), 404
-    if not is_admin:
-        if not _task_owner(user, existing):
-            return jsonify({"error": "You cannot edit this task."}), 403
-        if "assigned_to" in data:
-            assigned_to = data["assigned_to"]
-            if isinstance(assigned_to, bool):
-                return jsonify({"error": "Invalid assigned user."}), 400
-            try:
-                assigned_to = int(assigned_to)
-            except (OverflowError, TypeError, ValueError):
-                return jsonify({"error": "Invalid assigned user."}), 400
-            if assigned_to != user["id"]:
-                return jsonify({"error": "Members cannot assign tasks to another member."}), 403
-
-    if "status" in data and data["status"] not in (
-        "Pending",
-        "In Progress",
-        "Completed",
-    ):
-        return jsonify({"error": "Invalid task status."}), 400
-
-    try:
-        task = update_task(
-            family_id,
-            task_id,
-            data,
-            requester_id=None if is_admin else user["id"],
-        )
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
-    if not task:
-        return jsonify({"error": "Task not found."}), 404
-    return jsonify({"task": task})
+    return _task_response(*update_task(g.current_user["family_id"], task_id, g.current_user, _task_details(json_body())))
 
 
 @tasks_bp.route("/<int:task_id>/status", methods=["PATCH"])
-@auth_required
-def change_task_status(task_id):
-    family_id = g.current_user.get("family_id")
-    if not family_id:
-        return jsonify({"error": "No active family workspace."}), 400
-
-    data = request.get_json() or {}
-    status = data.get("status")
-    if status not in ("Pending", "In Progress", "Completed"):
-        return jsonify({"error": "Status must be Pending, In Progress, or Completed."}), 400
-
-    user = g.current_user
-    is_admin = _is_admin(user)
-    existing = get_task_by_id(family_id, task_id)
-    if not existing:
-        return jsonify({"error": "Task not found."}), 404
-    if not is_admin and not _can_update_status(user, existing):
-        return jsonify({"error": "You can only update tasks assigned to you."}), 403
-
-    task = update_task(
-        family_id,
-        task_id,
-        {"status": status},
-        requester_id=None if is_admin else user["id"],
-        assigned_status_only=not is_admin,
-    )
-    if not task:
-        return jsonify({"error": "Task not found."}), 404
-    return jsonify({"task": task})
+@family_required
+def update_task_status(task_id):
+    status = required_text(json_body(), "status", "Status", 20)
+    one_of(status, TASK_STATUSES, "Status")
+    return _task_response(*change_task_status(g.current_user["family_id"], task_id, g.current_user, status))
 
 
 @tasks_bp.route("/<int:task_id>", methods=["DELETE"])
-@auth_required
+@family_required
 def remove_task(task_id):
-    family_id = g.current_user.get("family_id")
-    if not family_id:
-        return jsonify({"error": "No active family workspace."}), 400
-
-    user = g.current_user
-    is_admin = _is_admin(user)
-    existing = get_task_by_id(family_id, task_id)
-    if not existing:
-        return jsonify({"error": "Task not found."}), 404
-    if not is_admin and not _task_owner(user, existing):
-        return jsonify({"error": "You cannot delete this task."}), 403
-
-    if not delete_task(
-        family_id,
-        task_id,
-        requester_id=None if is_admin else user["id"],
-    ):
-        return jsonify({"error": "Task not found."}), 404
+    outcome = delete_task(g.current_user["family_id"], task_id, g.current_user)
+    if outcome:
+        return _error_response(outcome)
     return jsonify({"message": "Task deleted."})

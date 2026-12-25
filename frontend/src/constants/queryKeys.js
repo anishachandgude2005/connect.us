@@ -15,4 +15,6 @@ export const QUERY_KEYS = {
   maintenanceRecords: ['appliances', 'maintenance'],
   purchases: ['purchases'],
   purchaseList: ['purchases', 'list'],
+  tasks: ['tasks'],
+  taskList: ['tasks', 'list'],
 };

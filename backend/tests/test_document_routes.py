@@ -222,7 +222,9 @@ class DocumentRouteTests(unittest.TestCase):
         self.assertEqual(len(tasks), 1)
         self.assertEqual(tasks[0]["title"], "Renew Passport")
         self.assertEqual(tasks[0]["assigned_to"], MEMBER_TWO)
-        self.assertEqual(tasks[0]["assigned_name"], "Meera Kumar")
+        # The app adds renewal tasks itself, so they have no creator.
+        self.assertIsNone(tasks[0]["created_by"])
+        self.assertEqual(tasks[0]["is_auto_generated"], 1)
         self.assertEqual(tasks[0]["priority"], "Medium")
         self.assertEqual(tasks[0]["due_date"], days_from_today(14))
         self.assertEqual(tasks[0]["family_id"], 1)

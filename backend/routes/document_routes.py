@@ -110,9 +110,7 @@ def edit_document(document_id):
     _, error_response = _managed_document(document_id)
     if error_response:
         return error_response
-    document = update_document(
-        g.current_user["family_id"], document_id, g.current_user["id"], _document_details(json_body())
-    )
+    document = update_document(g.current_user["family_id"], document_id, _document_details(json_body()))
     if not document:
         return _document_not_found()
     return jsonify({"document": _with_permissions(document)})

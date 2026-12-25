@@ -107,7 +107,7 @@ def add_appliance_maintenance(appliance_id):
 @admin_required
 def edit_maintenance(maintenance_id):
     return _record_response(*update_maintenance_record(
-        g.current_user["family_id"], maintenance_id, g.current_user["id"], _record_details(json_body())
+        g.current_user["family_id"], maintenance_id, _record_details(json_body())
     ))
 
 
@@ -115,16 +115,14 @@ def edit_maintenance(maintenance_id):
 @admin_required
 def finish_maintenance(maintenance_id):
     return _record_response(*complete_maintenance_record(
-        g.current_user["family_id"], maintenance_id, g.current_user["id"], _outcome_details(json_body())
+        g.current_user["family_id"], maintenance_id, _outcome_details(json_body())
     ))
 
 
 @maintenance_bp.route("/maintenance/<int:maintenance_id>/cancel", methods=["PATCH"])
 @admin_required
 def cancel_maintenance(maintenance_id):
-    return _record_response(*cancel_maintenance_record(
-        g.current_user["family_id"], maintenance_id, g.current_user["id"]
-    ))
+    return _record_response(*cancel_maintenance_record(g.current_user["family_id"], maintenance_id))
 
 
 @maintenance_bp.route("/maintenance/<int:maintenance_id>", methods=["DELETE"])

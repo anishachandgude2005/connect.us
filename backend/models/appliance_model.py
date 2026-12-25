@@ -132,7 +132,7 @@ def create_appliance(family_id, actor_id, details):
         db.close()
 
 
-def update_appliance(family_id, appliance_id, actor_id, details):
+def update_appliance(family_id, appliance_id, details):
     """Full replace; returns None when the appliance is not in the family."""
     db = get_db()
     try:
@@ -145,7 +145,7 @@ def update_appliance(family_id, appliance_id, actor_id, details):
                 (*(details[column] for column in APPLIANCE_COLUMNS), appliance_id, family_id),
             )
             # Task titles name the appliance.
-            sync_appliance_tasks(db, family_id, appliance_id, actor_id)
+            sync_appliance_tasks(db, family_id, appliance_id)
             return serialize_appliance(_fetch_appliance(db, family_id, appliance_id))
     finally:
         db.close()
