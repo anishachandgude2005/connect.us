@@ -1,10 +1,16 @@
+import { useId } from 'react';
 import { Link } from 'react-router';
-import { ArrowRightIcon } from '../../components/Icons';
+import { ArrowRightIcon, ChevronDownIcon } from '../../components/Icons';
 import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
 import Skeleton from '../../components/ui/Skeleton';
 
 const SKELETON_ROWS = 4;
+
+const WIDGET_VARIANT_CLASS = {
+  primary: 'card dashboard-widget',
+  secondary: 'card dashboard-widget dashboard-widget--secondary',
+};
 
 function WidgetSkeleton() {
   return (
@@ -24,11 +30,43 @@ function WidgetSkeleton() {
   );
 }
 
+/** A link (`to`) to the full page, or a button (`onClick`) that shows more of the widget in place. */
+function WidgetAction({ action }) {
+  if (action.to) {
+    return (
+      <Link to={action.to} className="card-action-btn">
+        <span>{action.label}</span>
+        <ArrowRightIcon size={13} />
+      </Link>
+    );
+  }
+  return (
+    <button type="button" className="card-action-btn" onClick={action.onClick} aria-expanded={action.expanded}>
+      <span>{action.label}</span>
+      <ChevronDownIcon className={`card-action-chevron ${action.expanded ? 'card-action-chevron--up' : ''}`.trim()} size={13} />
+    </button>
+  );
+}
+
 /**
  * A dashboard card. Every widget reads the same dashboard query, and each shows its own loading,
- * error and empty state. `action`: { to, label } for the header link; `footer` shows below the list.
+ * error and empty state. `icon` heads the card; `variant` 'secondary' makes it quieter.
+ * `action`: { to, label } or { onClick, label, expanded }; `footer` shows below the list.
  */
-export default function DashboardWidget({ title, subtitle, action, query, isEmpty, emptyState, footer, children }) {
+export default function DashboardWidget({
+  title,
+  subtitle,
+  icon: Icon,
+  variant = 'primary',
+  action,
+  query,
+  isEmpty,
+  emptyState,
+  footer,
+  children,
+}) {
+  const titleId = useId();
+
   function renderBody() {
     if (query.isPending) return <WidgetSkeleton />;
     if (query.isError) {
@@ -51,18 +89,22 @@ export default function DashboardWidget({ title, subtitle, action, query, isEmpt
   }
 
   return (
-    <section className="card dashboard-widget" aria-busy={query.isPending}>
+    <section className={WIDGET_VARIANT_CLASS[variant]} aria-labelledby={titleId} aria-busy={query.isPending}>
       <div className="card-header">
-        <div>
-          <h3 className="card-title">{title}</h3>
-          <p className="card-subtitle">{subtitle}</p>
+        <div className="card-heading">
+          {Icon && (
+            <span className="widget-icon" aria-hidden="true">
+              <Icon size={20} />
+            </span>
+          )}
+          <div>
+            <h2 id={titleId} className="card-title">
+              {title}
+            </h2>
+            <p className="card-subtitle">{subtitle}</p>
+          </div>
         </div>
-        {action && (
-          <Link to={action.to} className="card-action-btn">
-            <span>{action.label}</span>
-            <ArrowRightIcon size={13} />
-          </Link>
-        )}
+        {action && <WidgetAction action={action} />}
       </div>
       {renderBody()}
     </section>

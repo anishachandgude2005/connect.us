@@ -203,29 +203,35 @@ class DashboardRouteTests(unittest.TestCase):
 
         activity = self.dashboard()["recent_activity"]
 
-        self.assertEqual(
-            [item["summary"] for item in activity],
-            [
-                "Asha Sharma added the task “Meera's chore”",
-                "Ravi Sharma completed “Pay bill”",
-                "Asha Sharma added the task “Pay bill”",
-                "Asha Sharma added the event “Diwali dinner”",
-                "Asha Sharma added a repair visit for “AC”",
-                "Asha Sharma added the appliance “AC”",
-            ],
-        )
+        expected = [
+            "Asha Sharma added the task “Meera's chore”",
+            "Ravi Sharma completed “Pay bill”",
+            "Asha Sharma added the task “Pay bill”",
+            "Asha Sharma added the event “Diwali dinner”",
+            "Asha Sharma added a repair visit for “AC”",
+            "Asha Sharma added the appliance “AC”",
+            "Asha Sharma approved “Air fryer”",
+            "Ravi Sharma asked for “Air fryer”",
+            "Asha Sharma added the document “Car insurance”",
+        ]
+        self.assertEqual([item["summary"] for item in activity], expected)
         self.assertEqual((activity[4]["type"], activity[4]["reference_id"]), ("maintenance", appliance_id))
         self.assertTrue(activity[0]["at"].endswith("Z"))
 
+        # Ravi doesn't see a task that is neither his nor added by him.
         member_activity = [item["summary"] for item in self.dashboard(MEMBER_ONE)["recent_activity"]]
-        self.assertNotIn("Asha Sharma added the task “Meera's chore”", member_activity)
-        self.assertEqual(member_activity[-1], "Asha Sharma approved “Air fryer”")
+        self.assertEqual(member_activity, expected[1:])
         purchase_items = [item for item in self.dashboard(MEMBER_ONE)["recent_activity"] if item["type"] == "purchase"]
         self.assertEqual({item["reference_id"] for item in purchase_items}, {purchase_id})
 
         # A completer whose account is gone leaves no name, so the sentence names no one.
         self.db.execute("UPDATE tasks SET completed_by = NULL WHERE id = %s", (task_id,))
         self.assertIn("“Pay bill” was completed", [item["summary"] for item in self.dashboard()["recent_activity"]])
+
+    def test_recent_activity_sends_the_newest_twenty(self):
+        for index in range(25):
+            self.insert("events", family_id=FAMILY, title=f"Event {index}", event_date=days_from_today(1), created_by=ADMIN)
+        self.assertEqual(len(self.dashboard()["recent_activity"]), 20)
 
     def test_requires_sign_in_and_a_family(self):
         self.assertEqual(self.request_as(ADMIN, "/api/dashboard", authenticated=False).status_code, 401)

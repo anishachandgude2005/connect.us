@@ -1,6 +1,19 @@
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { CalendarIcon, CheckSquareIcon, FileTextIcon, ShoppingBagIcon, WrenchIcon } from '../../components/Icons';
-import { ACTIVITY_PATH, ACTIVITY_TYPE } from '../../constants/dashboard';
+import {
+  CalendarIcon,
+  ChartColumnIcon,
+  CheckSquareIcon,
+  FileTextIcon,
+  ShoppingBagIcon,
+  WrenchIcon,
+} from '../../components/Icons';
+import {
+  ACTIVITY_PATH,
+  ACTIVITY_PREVIEW_COUNT,
+  ACTIVITY_TYPE,
+  DASHBOARD_ACTIVITY_LIMIT,
+} from '../../constants/dashboard';
 import { formatTimeAgo } from '../../utils/date';
 import DashboardWidget from './DashboardWidget';
 
@@ -38,17 +51,33 @@ function ActivityItem({ item }) {
 }
 
 export default function RecentActivityWidget({ query }) {
+  const [isExpanded, setIsExpanded] = useState(false);
   const activity = query.data?.recent_activity ?? [];
+  const visible = isExpanded ? activity : activity.slice(0, ACTIVITY_PREVIEW_COUNT);
+  const canExpand = activity.length > ACTIVITY_PREVIEW_COUNT;
+  // The API sends at most DASHBOARD_ACTIVITY_LIMIT, so a full list may have older changes behind it.
+  const isCapped = isExpanded && activity.length >= DASHBOARD_ACTIVITY_LIMIT;
+
   return (
     <DashboardWidget
       title="Recent activity"
       subtitle="The latest changes across the family"
+      icon={ChartColumnIcon}
+      variant="secondary"
+      action={
+        canExpand && {
+          label: isExpanded ? 'Show less' : 'View all',
+          onClick: () => setIsExpanded((expanded) => !expanded),
+          expanded: isExpanded,
+        }
+      }
       query={query}
       isEmpty={activity.length === 0}
       emptyState={{ title: 'No activity yet', description: 'New tasks, documents, requests and events show up here.' }}
+      footer={isCapped && `Showing the latest ${DASHBOARD_ACTIVITY_LIMIT} changes.`}
     >
-      <ul className="card-list">
-        {activity.map((item) => (
+      <ul className="card-list activity-grid">
+        {visible.map((item) => (
           <ActivityItem key={`${item.type}-${item.reference_id}-${item.summary}`} item={item} />
         ))}
       </ul>

@@ -1,9 +1,11 @@
 import { Link } from 'react-router';
 import { CalendarIcon } from '../../components/Icons';
+import { CalendarIllustration } from '../../components/Illustrations';
 import Skeleton from '../../components/ui/Skeleton';
 import { ROUTES } from '../../constants/routes';
+import { GREETING_SUBTITLE } from '../../constants/ui';
 import { formatLongDate, todayInputValue } from '../../utils/date';
-import { pluralize } from '../../utils/format';
+import { formatGreeting, pluralize } from '../../utils/format';
 
 const MONTH_FORMAT = { month: 'short' };
 
@@ -30,35 +32,37 @@ function AgendaSummary({ agenda, isLoading }) {
   );
 }
 
-export default function DashboardHero({ agenda, isLoading }) {
+export default function DashboardHero({ user, agenda, isLoading }) {
   const today = new Date();
   return (
-    <section className="hero-banner" aria-label="Today's summary">
-      <div className="hero-rings" aria-hidden="true">
-        <span className="hero-ring hero-ring--1" />
-        <span className="hero-ring hero-ring--2" />
-        <span className="hero-ring hero-ring--3" />
-      </div>
-
+    <section className="hero-banner" aria-labelledby="dashboard-greeting">
       <div className="hero-content">
-        <div className="hero-date">
-          <CalendarIcon size={14} />
+        <p className="hero-date">
+          <CalendarIcon size={15} />
           <span>{formatLongDate(todayInputValue())}</span>
-        </div>
-        <h2 className="hero-title">Your family, in sync.</h2>
-        <p className="hero-subtitle">See what&apos;s coming up and what needs your attention.</p>
+        </p>
+        <h1 id="dashboard-greeting" className="hero-title">
+          {formatGreeting(user?.full_name)}
+          <span className="hero-wave" aria-hidden="true">
+            👋
+          </span>
+        </h1>
+        <p className="hero-subtitle">{GREETING_SUBTITLE}</p>
       </div>
 
-      <Link to={ROUTES.calendar} className="agenda-card" aria-busy={isLoading}>
-        <span className="agenda-date-badge" aria-hidden="true">
-          <span className="agenda-month">{today.toLocaleDateString('en-IN', MONTH_FORMAT)}</span>
-          <span className="agenda-day">{today.getDate()}</span>
-        </span>
-        <span className="agenda-details">
-          <span className="agenda-label">On the agenda</span>
-          <AgendaSummary agenda={agenda} isLoading={isLoading} />
-        </span>
-      </Link>
+      <div className="hero-aside">
+        <Link to={ROUTES.calendar} className="agenda-card" aria-busy={isLoading}>
+          <span className="agenda-date-badge" aria-hidden="true">
+            <span className="agenda-month">{today.toLocaleDateString('en-IN', MONTH_FORMAT)}</span>
+            <span className="agenda-day">{today.getDate()}</span>
+          </span>
+          <span className="agenda-details">
+            <span className="agenda-label">On the agenda</span>
+            <AgendaSummary agenda={agenda} isLoading={isLoading} />
+          </span>
+        </Link>
+        <CalendarIllustration className="hero-illustration" />
+      </div>
     </section>
   );
 }

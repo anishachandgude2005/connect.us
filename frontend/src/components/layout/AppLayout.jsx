@@ -1,12 +1,15 @@
 import { useState } from 'react';
-import { Outlet, useNavigation } from 'react-router';
+import { Outlet, useMatch, useNavigation } from 'react-router';
 import Header from '../Header';
 import Sidebar from '../Sidebar';
+import { ROUTES } from '../../constants/routes';
 import { useSession } from '../../hooks/useSession';
 
 export default function AppLayout() {
   const { user, family } = useSession();
   const navigation = useNavigation();
+  // The dashboard's banner greets the user, so the header doesn't say it twice.
+  const isDashboard = Boolean(useMatch(ROUTES.dashboard));
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
 
   return (
@@ -20,7 +23,7 @@ export default function AppLayout() {
       />
 
       <div className="main-area">
-        <Header user={user} onOpenSidebar={() => setIsSidebarOpen(true)} />
+        <Header user={user} onOpenSidebar={() => setIsSidebarOpen(true)} showGreeting={!isDashboard} />
 
         <main className="main-content">
           <Outlet />

@@ -2,16 +2,14 @@ import { useState } from 'react';
 import { Link } from 'react-router';
 import '../styles/Header.css';
 import { ROUTES } from '../constants/routes';
+import { GREETING_SUBTITLE } from '../constants/ui';
 import { endSession } from '../services/session';
-import { getFirstName, getGreeting, getInitials } from '../utils/format';
+import { formatGreeting, getInitials } from '../utils/format';
 import { ChevronDownIcon, LogOutIcon, MenuIcon, SettingsIcon } from './Icons';
 import NotificationBell from './NotificationBell';
 
-export default function Header({ user, onOpenSidebar }) {
+export default function Header({ user, onOpenSidebar, showGreeting = true }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
-
-  const firstName = getFirstName(user?.full_name);
-  const greeting = firstName ? `${getGreeting()}, ${firstName}!` : `${getGreeting()}!`;
 
   function closeMenuOnEscape(event) {
     if (event.key === 'Escape') setIsMenuOpen(false);
@@ -23,10 +21,12 @@ export default function Header({ user, onOpenSidebar }) {
         <button type="button" className="mobile-menu-btn" onClick={onOpenSidebar} aria-label="Open navigation menu">
           <MenuIcon size={20} />
         </button>
-        <div>
-          <h1 className="topbar-greeting">{greeting}</h1>
-          <p className="topbar-subtitle">Here&apos;s what&apos;s happening with your family today.</p>
-        </div>
+        {showGreeting && (
+          <div>
+            <h1 className="topbar-greeting">{formatGreeting(user?.full_name)}</h1>
+            <p className="topbar-subtitle">{GREETING_SUBTITLE}</p>
+          </div>
+        )}
       </div>
 
       <div className="topbar-right">

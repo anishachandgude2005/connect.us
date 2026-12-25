@@ -14,12 +14,12 @@ export default function DashboardPage() {
 
   return (
     <div className="dashboard">
-      <DashboardHero agenda={dashboardQuery.data?.agenda} isLoading={isLoading} />
+      <DashboardHero user={user} agenda={dashboardQuery.data?.agenda} isLoading={isLoading} />
       <DashboardStats counts={dashboardQuery.data?.counts} isLoading={isLoading} />
-      <section className="content-grid">
+      <div className="dashboard-main">
         <UpcomingWidget query={dashboardQuery} />
         <MyTasksWidget query={dashboardQuery} user={user} />
-      </section>
+      </div>
       <RecentActivityWidget query={dashboardQuery} />
     </div>
   );

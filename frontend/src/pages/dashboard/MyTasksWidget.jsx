@@ -1,5 +1,5 @@
 import { Link } from 'react-router';
-import { CheckIcon } from '../../components/Icons';
+import { CheckIcon, CheckSquareIcon } from '../../components/Icons';
 import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
 import { PRIORITY_BADGE_VARIANT } from '../../constants/priority';
@@ -34,6 +34,7 @@ export default function MyTasksWidget({ query, user }) {
     <DashboardWidget
       title="My tasks"
       subtitle="Open tasks assigned to you, soonest first"
+      icon={CheckSquareIcon}
       action={{ to: myTasksPath(user), label: 'View my tasks' }}
       query={query}
       isEmpty={tasks.length === 0}
@@ -41,11 +42,11 @@ export default function MyTasksWidget({ query, user }) {
       footer={hasMore && `Showing ${tasks.length} of ${myTasks.total} open tasks.`}
     >
       <Alert>{changeStatus.isError && `Could not complete the task. ${changeStatus.error.message}`}</Alert>
-      <ul className="card-list">
+      <ul className="card-list task-list">
         {tasks.map((task) => {
           const isCompleting = task.id === completingId;
           return (
-            <li key={task.id} className="list-row">
+            <li key={task.id} className={`list-row ${task.is_overdue ? 'list-row--overdue' : ''}`.trim()}>
               <span className="list-row-left">
                 <label className="task-check">
                   <input
