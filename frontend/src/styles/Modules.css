@@ -546,7 +546,7 @@ button.module-stat-card:hover .module-stat-chevron,
 /* The notice after adding a member or resending their invitation, with its dismiss button. */
 .invite-sent-notice {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 8px;
 }
 
@@ -555,7 +555,17 @@ button.module-stat-card:hover .module-stat-chevron,
   margin: 0;
 }
 
+.invite-sent-notice a {
+  color: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+}
+
 /* Members: deleting the workspace, shown only to its creator and admins. */
 .danger-zone-card {
   border-color: var(--badge-danger-bg);
+}
+
+.delete-workspace-message {
+  margin-bottom: 16px;
 }

@@ -24,7 +24,7 @@ export default function DeleteWorkspaceDialog({ family, onClose }) {
   return (
     <Modal title="Delete family workspace" onClose={onClose} busy={deleteFamily.isPending}>
       <form onSubmit={handleSubmit} noValidate>
-        <p className="confirm-message">
+        <p className="confirm-message delete-workspace-message">
           This permanently deletes <strong>{family.name}</strong> and everything in it: tasks, documents, appliances
           and their maintenance visits, purchase requests, events and notifications. Members who haven&apos;t set up
           their account yet are removed. Everyone else keeps their account and emergency details, and can create or
