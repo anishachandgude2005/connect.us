@@ -183,6 +183,15 @@ Activate the virtual environment:
 - **Windows (PowerShell):** `.\venv\Scripts\Activate.ps1`
 - **macOS/Linux:** `source venv/bin/activate`
 
+Create `backend/.env` from `.env.example` and set `SECRET_KEY` to a random value (the server refuses to start without one):
+
+```bash
+cp .env.example .env
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+For local development without SMTP, set `EXPOSE_DEV_VERIFICATION_CODE=true` in `.env` to see email verification codes on the verify screen.
+
 Install dependencies and start the server:
 
 ```bash

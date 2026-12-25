@@ -357,7 +357,8 @@ export default function PurchasesPage({ searchQuery = '', user }) {
                   )}
 
                   {(isAdmin ||
-                    Number(item.requested_by) === Number(user?.id)) && (
+                    (Number(item.requested_by) === Number(user?.id) &&
+                      item.status === 'Requested')) && (
                     <button
                       type="button"
                       className="btn-danger-soft"

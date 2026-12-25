@@ -1,15 +1,21 @@
-from flask import Blueprint, request, jsonify, g
+from flask import Blueprint, jsonify, g
 from config.auth_utils import (
+    EXPOSE_DEV_VERIFICATION_CODE,
+    INACTIVE_ACCOUNT_MESSAGE,
     auth_required,
     generate_token,
+    is_account_active,
     validate_email,
     validate_password,
 )
+from config.constants import ROLE_ADMIN
+from config.validation import json_body, required_text
 from models.user_model import (
     create_user,
     find_user_by_email,
     find_user_by_id,
     regenerate_verification_code,
+    seconds_until_resend_allowed,
     serialize_user,
     verify_credentials,
     verify_user_code,
@@ -18,18 +24,41 @@ from models.family_model import get_family_by_id, serialize_family
 
 auth_bp = Blueprint("auth", __name__, url_prefix="/api/auth")
 
+EMAIL_MAX_LENGTH = 180
+
+
+def _dev_verification_fields(email, code):
+    """Expose the code for local development without SMTP, only when explicitly enabled."""
+    if not EXPOSE_DEV_VERIFICATION_CODE:
+        return {}
+    print(f"[Connect.us Auth] Verification code for {email}: {code}")
+    return {"dev_verification_code": code}
+
+
+def _session_payload(user):
+    family = get_family_by_id(user.get("family_id"))
+    return {
+        "user": serialize_user(user),
+        "family": serialize_family(family, include_invite_code=user.get("role") == ROLE_ADMIN),
+    }
+
+
+def _valid_email(data):
+    email = required_text(data, "email", "Email", EMAIL_MAX_LENGTH)
+    if not validate_email(email):
+        return None
+    return email
+
 
 @auth_bp.route("/signup", methods=["POST"])
 def signup():
-    data = request.get_json() or {}
-    full_name = (data.get("full_name") or "").strip()
-    email = (data.get("email") or "").strip()
+    data = json_body()
+    full_name = required_text(data, "full_name", "Full name", 120)
+    email = _valid_email(data)
     password = data.get("password") or ""
     confirm_password = data.get("confirm_password") or ""
 
-    if not full_name:
-        return jsonify({"error": "Full name is required."}), 400
-    if not validate_email(email):
+    if not email:
         return jsonify({"error": "Please enter a valid email address."}), 400
 
     valid, message = validate_password(password)
@@ -45,16 +74,13 @@ def signup():
     user, code = create_user(full_name, email, password)
     token = generate_token(user["id"])
 
-    # Log OTP in server console for local development without SMTP
-    print(f"[Connect.us Auth] Verification code for {email}: {code}")
-
     return (
         jsonify(
             {
                 "token": token,
                 "user": serialize_user(user),
                 "family": None,
-                "dev_verification_code": code,
+                **_dev_verification_fields(email, code),
             }
         ),
         201,
@@ -64,8 +90,7 @@ def signup():
 @auth_bp.route("/verify-email", methods=["POST"])
 @auth_required
 def verify_email():
-    data = request.get_json() or {}
-    code = (data.get("code") or "").strip()
+    code = str(json_body().get("code") or "").strip()
 
     if len(code) != 6 or not code.isdigit():
         return jsonify({"error": "Enter the 6-digit verification code."}), 400
@@ -75,28 +100,32 @@ def verify_email():
         return jsonify({"error": err}), 400
 
     updated_user = find_user_by_id(g.current_user["id"])
-    family = get_family_by_id(updated_user.get("family_id"))
-    return jsonify(
-        {
-            "message": "Email verified successfully.",
-            "user": serialize_user(updated_user),
-            "family": serialize_family(
-                family,
-                include_invite_code=updated_user.get("role") == "Family admin",
-            ),
-        }
-    )
+    return jsonify({"message": "Email verified successfully.", **_session_payload(updated_user)})
 
 
 @auth_bp.route("/resend-code", methods=["POST"])
 @auth_required
 def resend_code():
+    if g.current_user.get("is_verified"):
+        return jsonify({"error": "Your email is already verified."}), 409
+
+    wait_seconds = seconds_until_resend_allowed(g.current_user)
+    if wait_seconds:
+        return (
+            jsonify(
+                {
+                    "error": f"Please wait {wait_seconds} seconds before requesting another code.",
+                    "retry_after": wait_seconds,
+                }
+            ),
+            429,
+        )
+
     code = regenerate_verification_code(g.current_user["id"])
-    print(f"[Connect.us Auth] Resent code for {g.current_user['email']}: {code}")
     return jsonify(
         {
             "message": "A new verification code has been sent.",
-            "dev_verification_code": code,
+            **_dev_verification_fields(g.current_user["email"], code),
         }
     )
 
@@ -104,10 +133,13 @@ def resend_code():
 @auth_bp.route("/change-email", methods=["POST"])
 @auth_required
 def change_email():
-    data = request.get_json() or {}
-    new_email = (data.get("email") or "").strip()
+    # Correcting a mistyped signup address is the only supported change: a verified
+    # email is the account's proven identity and must not be swapped for an unproven one.
+    if g.current_user.get("is_verified"):
+        return jsonify({"error": "Your email is already verified and cannot be changed here."}), 409
 
-    if not validate_email(new_email):
+    new_email = _valid_email(json_body())
+    if not new_email:
         return jsonify({"error": "Please enter a valid email address."}), 400
 
     existing = find_user_by_email(new_email)
@@ -116,20 +148,19 @@ def change_email():
 
     code = regenerate_verification_code(g.current_user["id"], new_email=new_email)
     updated_user = find_user_by_id(g.current_user["id"])
-    print(f"[Connect.us Auth] Updated email to {new_email}, code: {code}")
 
     return jsonify(
         {
             "user": serialize_user(updated_user),
-            "dev_verification_code": code,
+            **_dev_verification_fields(new_email, code),
         }
     )
 
 
 @auth_bp.route("/login", methods=["POST"])
 def login():
-    data = request.get_json() or {}
-    email = (data.get("email") or "").strip()
+    data = json_body()
+    email = str(data.get("email") or "").strip()
     password = data.get("password") or ""
 
     if not email or not password:
@@ -138,22 +169,14 @@ def login():
     user = verify_credentials(email, password)
     if not user:
         return jsonify({"error": "Invalid email or password."}), 401
+    if not is_account_active(user):
+        return jsonify({"error": INACTIVE_ACCOUNT_MESSAGE}), 403
 
-    token = generate_token(user["id"])
-    family = get_family_by_id(user.get("family_id"))
+    response = {"token": generate_token(user["id"]), **_session_payload(user)}
 
-    response = {
-        "token": token,
-        "user": serialize_user(user),
-        "family": serialize_family(
-            family, include_invite_code=user.get("role") == "Family admin"
-        ),
-    }
-
-    if not user["is_verified"]:
+    if not user["is_verified"] and not seconds_until_resend_allowed(user):
         code = regenerate_verification_code(user["id"])
-        print(f"[Connect.us Auth] Verification code for {email}: {code}")
-        response["dev_verification_code"] = code
+        response.update(_dev_verification_fields(email, code))
 
     return jsonify(response)
 
@@ -161,13 +184,4 @@ def login():
 @auth_bp.route("/me", methods=["GET"])
 @auth_required
 def me():
-    family = get_family_by_id(g.current_user.get("family_id"))
-    return jsonify(
-        {
-            "user": serialize_user(g.current_user),
-            "family": serialize_family(
-                family,
-                include_invite_code=g.current_user.get("role") == "Family admin",
-            ),
-        }
-    )
+    return jsonify(_session_payload(g.current_user))

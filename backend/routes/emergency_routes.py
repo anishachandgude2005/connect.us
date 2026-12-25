@@ -1,86 +1,101 @@
-from flask import Blueprint, request, jsonify, g
-from config.auth_utils import auth_required
+from flask import Blueprint, g, jsonify, request
+
+from config.auth_utils import family_required
+from config.constants import BLOOD_GROUPS, EMERGENCY_STATUSES, MEDICAL_NOTES_MAX_LENGTH
+from config.pagination import parse_list_params
+from config.validation import json_body, one_of, optional_text, required_phone, required_text
 from models.emergency_model import (
-    create_emergency_profile,
-    delete_emergency_profile,
-    list_emergency_profiles,
-    update_emergency_profile,
+    PROFILE_REQUIRED,
+    add_emergency_contact,
+    delete_emergency_contact,
+    get_emergency_profile,
+    list_family_emergency_profiles,
+    save_emergency_profile,
+    update_emergency_contact,
 )
 
 emergency_bp = Blueprint("emergency", __name__, url_prefix="/api/emergency")
 
+SORTABLE_COLUMNS = {
+    "full_name": "u.full_name",
+    "blood_group": "ep.blood_group",
+    "updated_at": "ep.updated_at",
+}
+
+
+def _contact_not_found():
+    return jsonify({"error": "Emergency contact not found."}), 404
+
+
+def _medical_notes(data, field, label):
+    return optional_text(data, field, label, MEDICAL_NOTES_MAX_LENGTH)
+
+
+def _contact_details(data):
+    return {
+        "contact_name": required_text(data, "contact_name", "Contact name", 100),
+        "contact_phone": required_phone(data, "contact_phone", "Contact phone"),
+        "relationship": optional_text(data, "relationship", "Relationship", 15),
+    }
+
 
 @emergency_bp.route("", methods=["GET"])
-@auth_required
-def get_profiles():
-    user = g.current_user
-    family_id = user.get("family_id")
-    if not family_id:
-        return jsonify({"profiles": []})
-    user_id = None if user.get("role") == "Family admin" else user["id"]
-    profiles = list_emergency_profiles(family_id, user_id=user_id)
-    return jsonify({"profiles": profiles})
+@family_required
+def list_profiles():
+    """Every member can read the whole family's emergency details: that is what they are for."""
+    list_params = parse_list_params(request.args, SORTABLE_COLUMNS, "full_name", tiebreaker="u.id")
+    status = request.args.get("status") or None
+    if status:
+        one_of(status, EMERGENCY_STATUSES, "status")
 
-
-@emergency_bp.route("", methods=["POST"])
-@auth_required
-def add_profile():
-    family_id = g.current_user.get("family_id")
-    if not family_id:
-        return jsonify({"error": "Create or join a family first."}), 400
-
-    data = request.get_json() or {}
-    user = g.current_user
-    if user.get("role") != "Family admin":
-        data["user_id"] = user["id"]
-        data["member_name"] = user["full_name"]
-        data["relation"] = user.get("relation") or data.get("relation", "")
-    if not (data.get("member_name") or "").strip():
-        return jsonify({"error": "Member name is required."}), 400
-    if not (data.get("blood_group") or "").strip():
-        return jsonify({"error": "Blood group is required."}), 400
-    if not (data.get("emergency_contact_name") or "").strip():
-        return jsonify({"error": "Emergency contact name is required."}), 400
-    if not (data.get("emergency_contact_phone") or "").strip():
-        return jsonify({"error": "Emergency contact phone is required."}), 400
-
-    try:
-        profile = create_emergency_profile(family_id, data)
-    except ValueError as exc:
-        return jsonify({"error": str(exc)}), 400
-    return jsonify({"profile": profile}), 201
-
-
-@emergency_bp.route("/<int:profile_id>", methods=["PUT"])
-@auth_required
-def edit_profile(profile_id):
-    family_id = g.current_user.get("family_id")
-    if not family_id:
-        return jsonify({"error": "No active family workspace."}), 400
-
-    data = request.get_json() or {}
-    user = g.current_user
-    user_id = None if user.get("role") == "Family admin" else user["id"]
-    profile = update_emergency_profile(
-        family_id, profile_id, data, user_id=user_id
+    profiles, pagination = list_family_emergency_profiles(
+        g.current_user["family_id"], list_params, status=status
     )
-    if not profile:
-        return jsonify({"error": "Emergency profile not found."}), 404
+    return jsonify({"profiles": profiles, "pagination": pagination})
+
+
+@emergency_bp.route("/me", methods=["GET"])
+@family_required
+def get_my_profile():
+    return jsonify({"profile": get_emergency_profile(g.current_user["id"])})
+
+
+@emergency_bp.route("/me", methods=["PUT"])
+@family_required
+def save_my_profile():
+    data = json_body()
+    blood_group = required_text(data, "blood_group", "Blood group", 10).upper()
+    profile = save_emergency_profile(
+        g.current_user["id"],
+        blood_group=one_of(blood_group, BLOOD_GROUPS, "Blood group"),
+        allergies=_medical_notes(data, "allergies", "Allergies"),
+        medications=_medical_notes(data, "medications", "Medications"),
+        medical_conditions=_medical_notes(data, "medical_conditions", "Medical conditions"),
+    )
     return jsonify({"profile": profile})
 
 
-@emergency_bp.route("/<int:profile_id>", methods=["DELETE"])
-@auth_required
-def remove_profile(profile_id):
-    family_id = g.current_user.get("family_id")
-    if not family_id:
-        return jsonify({"error": "No active family workspace."}), 400
+@emergency_bp.route("/me/contacts", methods=["POST"])
+@family_required
+def add_my_contact():
+    outcome, contact = add_emergency_contact(g.current_user["id"], **_contact_details(json_body()))
+    if outcome == PROFILE_REQUIRED:
+        return jsonify({"error": "Save your blood group before adding emergency contacts."}), 409
+    return jsonify({"contact": contact}), 201
 
-    user = g.current_user
-    user_id = None if user.get("role") == "Family admin" else user["id"]
-    deleted = delete_emergency_profile(
-        family_id, profile_id, user_id=user_id
-    )
-    if not deleted:
-        return jsonify({"error": "Emergency profile not found."}), 404
-    return jsonify({"message": "Emergency profile deleted."})
+
+@emergency_bp.route("/me/contacts/<int:contact_id>", methods=["PUT"])
+@family_required
+def update_my_contact(contact_id):
+    contact = update_emergency_contact(g.current_user["id"], contact_id, **_contact_details(json_body()))
+    if not contact:
+        return _contact_not_found()
+    return jsonify({"contact": contact})
+
+
+@emergency_bp.route("/me/contacts/<int:contact_id>", methods=["DELETE"])
+@family_required
+def delete_my_contact(contact_id):
+    if not delete_emergency_contact(g.current_user["id"], contact_id):
+        return _contact_not_found()
+    return jsonify({"message": "Emergency contact removed."})

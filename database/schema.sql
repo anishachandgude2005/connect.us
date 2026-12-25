@@ -12,6 +12,8 @@ CREATE TABLE IF NOT EXISTS users (
     is_verified BOOLEAN NOT NULL DEFAULT FALSE,
     verification_code VARCHAR(6),
     verification_expires_at DATETIME,
+    verification_attempts INT NOT NULL DEFAULT 0,
+    account_status VARCHAR(50) NOT NULL DEFAULT 'active',
     family_id INT NULL,
     role VARCHAR(40) NOT NULL DEFAULT 'Member',
     relation VARCHAR(60) DEFAULT '',
@@ -30,32 +32,26 @@ CREATE TABLE IF NOT EXISTS families (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
-CREATE TABLE IF NOT EXISTS family_invitations (
-    id INT AUTO_INCREMENT PRIMARY KEY,
-    family_id INT NOT NULL,
-    email VARCHAR(180) NOT NULL,
-    invited_by INT NOT NULL,
-    status ENUM('pending', 'accepted', 'cancelled') NOT NULL DEFAULT 'pending',
-    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
-    FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE,
-    FOREIGN KEY (invited_by) REFERENCES users(id) ON DELETE CASCADE
-);
-
+-- One profile per person (ERD HAS_PROFILE 1:1). It belongs to the user, not the family,
+-- so medical details leave with a member who is removed from the family.
 CREATE TABLE IF NOT EXISTS emergency_profiles (
     id INT AUTO_INCREMENT PRIMARY KEY,
-    family_id INT NOT NULL,
-    user_id INT NULL,
-    member_name VARCHAR(120) NOT NULL,
-    relation VARCHAR(60) DEFAULT '',
+    user_id INT NOT NULL UNIQUE,
     blood_group VARCHAR(10) NOT NULL,
     allergies TEXT,
     medications TEXT,
     medical_conditions TEXT,
-    emergency_contact_name VARCHAR(120) NOT NULL,
-    emergency_contact_relation VARCHAR(60) DEFAULT '',
-    emergency_contact_phone VARCHAR(30) NOT NULL,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);
+
+CREATE TABLE IF NOT EXISTS emergency_contacts (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    profile_id INT NOT NULL,
+    contact_name VARCHAR(100) NOT NULL,
+    contact_phone VARCHAR(20) NOT NULL,
+    relationship VARCHAR(15) DEFAULT '',
+    FOREIGN KEY (profile_id) REFERENCES emergency_profiles(id) ON DELETE CASCADE
 );
 
 CREATE TABLE IF NOT EXISTS purchase_requests (

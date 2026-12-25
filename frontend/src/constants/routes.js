@@ -1,0 +1,17 @@
+export const ROUTES = {
+  landing: '/',
+  login: '/login',
+  signup: '/signup',
+  verifyEmail: '/verify-email',
+  changeEmail: '/verify-email/change-email',
+  familySetup: '/family/setup',
+  dashboard: '/dashboard',
+  members: '/members',
+  emergency: '/emergency',
+  documents: '/documents',
+  appliances: '/appliances',
+  purchases: '/purchases',
+  calendar: '/calendar',
+  tasks: '/tasks',
+  profile: '/profile',
+};

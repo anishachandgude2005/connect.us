@@ -119,6 +119,8 @@ def _init_sqlite_tables(conn):
             is_verified INTEGER NOT NULL DEFAULT 0,
             verification_code TEXT,
             verification_expires_at TEXT,
+            verification_attempts INTEGER NOT NULL DEFAULT 0,
+            account_status TEXT NOT NULL DEFAULT 'active',
             family_id INTEGER,
             role TEXT NOT NULL DEFAULT 'Member',
             relation TEXT DEFAULT '',
@@ -137,29 +139,22 @@ def _init_sqlite_tables(conn):
             created_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
 
-        CREATE TABLE IF NOT EXISTS family_invitations (
-            id INTEGER PRIMARY KEY AUTOINCREMENT,
-            family_id INTEGER NOT NULL,
-            email TEXT NOT NULL,
-            invited_by INTEGER NOT NULL,
-            status TEXT NOT NULL DEFAULT 'pending',
-            created_at TEXT DEFAULT CURRENT_TIMESTAMP
-        );
-
         CREATE TABLE IF NOT EXISTS emergency_profiles (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
-            family_id INTEGER NOT NULL,
-            user_id INTEGER,
-            member_name TEXT NOT NULL,
-            relation TEXT DEFAULT '',
+            user_id INTEGER NOT NULL UNIQUE REFERENCES users(id) ON DELETE CASCADE,
             blood_group TEXT NOT NULL,
             allergies TEXT DEFAULT '',
             medications TEXT DEFAULT '',
             medical_conditions TEXT DEFAULT '',
-            emergency_contact_name TEXT NOT NULL,
-            emergency_contact_relation TEXT DEFAULT '',
-            emergency_contact_phone TEXT NOT NULL,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
+        );
+
+        CREATE TABLE IF NOT EXISTS emergency_contacts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            profile_id INTEGER NOT NULL REFERENCES emergency_profiles(id) ON DELETE CASCADE,
+            contact_name TEXT NOT NULL,
+            contact_phone TEXT NOT NULL,
+            relationship TEXT DEFAULT ''
         );
 
         CREATE TABLE IF NOT EXISTS tasks (

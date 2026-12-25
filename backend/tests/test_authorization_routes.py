@@ -6,6 +6,7 @@ from unittest.mock import patch
 from flask import Flask
 
 from config.db import DBConnection, _init_sqlite_tables
+from config.errors import register_error_handlers
 from models import document_model, purchase_model
 from routes.appliance_routes import appliances_bp
 from routes.document_routes import documents_bp
@@ -18,6 +19,7 @@ from routes.purchase_routes import purchases_bp
 class AuthorizationRouteTests(unittest.TestCase):
     def setUp(self):
         self.app = Flask(__name__)
+        register_error_handlers(self.app)
         for blueprint in (
             family_bp,
             purchases_bp,
@@ -54,7 +56,6 @@ class AuthorizationRouteTests(unittest.TestCase):
             ("PUT", "/api/family", {"name": "New name"}),
             ("PUT", "/api/family/members/99", {"role": "Member"}),
             ("DELETE", "/api/family/members/99", None),
-            ("POST", "/api/family/invite", {"emails": ["new@example.com"]}),
             ("PATCH", "/api/purchases/99/status", {"status": "Approved"}),
             ("PATCH", "/api/purchases/99/status", {"status": "Rejected"}),
             ("POST", "/api/documents", {"title": "Doc"}),
@@ -192,9 +193,6 @@ class AuthorizationRouteTests(unittest.TestCase):
                         with patch(
                             "routes.family_routes.get_family_members",
                             return_value=[],
-                        ), patch(
-                            "routes.family_routes.get_family_invitations",
-                            return_value=[],
                         ):
                             response = self.request_as_user(method, path)
                     else:
@@ -202,21 +200,16 @@ class AuthorizationRouteTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertEqual(operation.call_args.args[0], 7)
 
-    def test_family_overview_hides_pending_invitation_data_from_members(self):
-        response = self.request_as_user("GET", "/api/family")
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.get_json()["invitations"], [])
-
-        self.user["role"] = "Family admin"
-        with patch(
-            "routes.family_routes.get_family_invitations",
-            return_value=[{"id": 3, "email": "invited@example.com"}],
-        ):
-            response = self.request_as_user("GET", "/api/family")
-        self.assertEqual(
-            response.get_json()["invitations"],
-            [{"id": 3, "email": "invited@example.com"}],
-        )
+    def test_family_overview_returns_no_invitation_data(self):
+        for role in ("Member", "Family admin"):
+            with self.subTest(role=role):
+                self.user["role"] = role
+                with patch("routes.family_routes.get_family_by_id", return_value=None), patch(
+                    "routes.family_routes.get_family_members", return_value=[]
+                ):
+                    response = self.request_as_user("GET", "/api/family")
+                self.assertEqual(response.status_code, 200)
+                self.assertNotIn("invitations", response.get_json())
 
     def test_member_purchase_changes_are_limited_to_their_own_request(self):
         with patch(
@@ -286,7 +279,7 @@ class AuthorizationRouteTests(unittest.TestCase):
                 "role": "Owner",
             },
         )
-        self.assertEqual(response.status_code, 404)
+        self.assertEqual(response.status_code, 405)
 
     def test_resource_updates_stay_scoped_to_current_family(self):
         self.user["role"] = "Family admin"
@@ -343,7 +336,7 @@ class DocumentReminderCompatibilityTests(unittest.TestCase):
 
 
 class PurchaseOwnershipModelTests(unittest.TestCase):
-    def test_member_cannot_edit_or_delete_another_members_request(self):
+    def setUp(self):
         connection = sqlite3.connect(":memory:")
         connection.row_factory = sqlite3.Row
         _init_sqlite_tables(connection)
@@ -352,7 +345,11 @@ class PurchaseOwnershipModelTests(unittest.TestCase):
             def close(self):
                 pass
 
-        db = KeepOpenDBConnection(connection, is_sqlite=True)
+        self.db = KeepOpenDBConnection(connection, is_sqlite=True)
+        self.addCleanup(connection.close)
+
+    def test_member_cannot_edit_or_delete_another_members_request(self):
+        db = self.db
         with patch("models.purchase_model.get_db", return_value=db):
             own_id = db.execute(
                 """
@@ -394,7 +391,48 @@ class PurchaseOwnershipModelTests(unittest.TestCase):
             "SELECT item_name FROM purchase_requests WHERE id = %s", (other_id,)
         )
         self.assertEqual(remaining["item_name"], "Other request")
-        connection.close()
+
+    def test_member_cannot_change_own_request_after_admin_has_acted_on_it(self):
+        rewrite = {"item_name": "4K TV", "estimated_price": 2000, "quantity": 5}
+        with patch("models.purchase_model.get_db", return_value=self.db):
+            for status in ("Approved", "Ordered", "Delivered", "Rejected"):
+                with self.subTest(status=status):
+                    item_id = self.db.execute(
+                        """
+                        INSERT INTO purchase_requests (
+                            family_id, item_name, estimated_price, quantity,
+                            status, requested_by, requested_by_name
+                        )
+                        VALUES (%s, %s, %s, %s, %s, %s, %s)
+                        """,
+                        (7, "Pen", 5, 1, status, 5, "Member"),
+                    )
+
+                    updated = purchase_model.update_purchase_request(
+                        7, item_id, rewrite, requester_id=5
+                    )
+                    deleted = purchase_model.delete_purchase_request(
+                        7, item_id, requester_id=5
+                    )
+
+                    self.assertIsNone(updated)
+                    self.assertFalse(deleted)
+                    stored = self.db.fetch_one(
+                        "SELECT * FROM purchase_requests WHERE id = %s", (item_id,)
+                    )
+                    self.assertEqual(stored["item_name"], "Pen")
+                    self.assertEqual(stored["quantity"], 1)
+                    self.assertEqual(stored["status"], status)
+
+                    admin_updated = purchase_model.update_purchase_request(
+                        7, item_id, {"notes": "Admin note"}, requester_id=None
+                    )
+                    self.assertEqual(admin_updated["notes"], "Admin note")
+                    self.assertTrue(
+                        purchase_model.delete_purchase_request(
+                            7, item_id, requester_id=None
+                        )
+                    )
 
 
 if __name__ == "__main__":

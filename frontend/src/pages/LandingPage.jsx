@@ -1,6 +1,8 @@
+import { Link } from 'react-router';
 import '../styles/Auth.css';
 import { BrandLogoIcon } from '../components/Icons';
 import { FamilyHeroIllustration } from '../components/Illustrations';
+import { ROUTES } from '../constants/routes';
 
 const TOOLKIT_CARDS = [
   {
@@ -46,7 +48,7 @@ const TOOLKIT_CARDS = [
   },
 ];
 
-export default function LandingPage({ onNavigate }) {
+export default function LandingPage() {
   return (
     <div className="public-shell">
       <header className="public-topbar">
@@ -62,20 +64,12 @@ export default function LandingPage({ onNavigate }) {
           <a href="#features" className="public-nav-link">
             Features
           </a>
-          <button
-            type="button"
-            className="public-nav-btn-outline"
-            onClick={() => onNavigate('login')}
-          >
-            Login
-          </button>
-          <button
-            type="button"
-            className="public-nav-btn-solid"
-            onClick={() => onNavigate('signup')}
-          >
-            Get Started
-          </button>
+          <Link to={ROUTES.login} className="public-nav-btn-outline">
+              Login
+            </Link>
+          <Link to={ROUTES.signup} className="public-nav-btn-solid">
+              Get Started
+            </Link>
         </nav>
       </header>
 
@@ -92,20 +86,12 @@ export default function LandingPage({ onNavigate }) {
             so everyone knows what&apos;s happening and what needs doing.
           </p>
           <div className="landing-cta-row">
-            <button
-              type="button"
-              className="public-nav-btn-solid"
-              onClick={() => onNavigate('signup')}
-            >
+            <Link to={ROUTES.signup} className="public-nav-btn-solid">
               Get Started
-            </button>
-            <button
-              type="button"
-              className="public-nav-btn-outline"
-              onClick={() => onNavigate('login')}
-            >
+            </Link>
+            <Link to={ROUTES.login} className="public-nav-btn-outline">
               Login
-            </button>
+            </Link>
           </div>
         </div>
 
@@ -153,13 +139,9 @@ export default function LandingPage({ onNavigate }) {
                 ready.
               </p>
             </div>
-            <button
-              type="button"
-              className="btn-white"
-              onClick={() => onNavigate('signup')}
-            >
+            <Link to={ROUTES.signup} className="btn-white">
               Get Started
-            </button>
+            </Link>
           </div>
         </div>
       </section>

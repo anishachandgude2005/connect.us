@@ -1,4 +1,7 @@
+import { NavLink } from 'react-router';
 import '../styles/Sidebar.css';
+import { ROUTES } from '../constants/routes';
+import { endSession } from '../services/session';
 import {
   BrandLogoIcon,
   HomeIcon,
@@ -11,41 +14,28 @@ import {
   CalendarIcon,
   CheckSquareIcon,
   SettingsIcon,
-  HelpCircleIcon,
-  ChevronDownIcon,
   ChevronRightIcon,
 } from './Icons';
 
 const WORKSPACE_ITEMS = [
-  { id: 'dashboard', label: 'Dashboard', icon: DashboardIcon },
-  { id: 'members', label: 'Family Members', icon: UsersIcon },
-  { id: 'emergency', label: 'Emergency Profiles', icon: ShieldPlusIcon },
-  { id: 'documents', label: 'Documents', icon: FileTextIcon },
-  { id: 'appliances', label: 'Appliances & Maintenance', icon: WrenchIcon },
-  { id: 'purchases', label: 'Purchase Requests', icon: ShoppingBagIcon },
-  { id: 'calendar', label: 'Calendar', icon: CalendarIcon },
-  { id: 'tasks', label: 'Tasks', icon: CheckSquareIcon },
+  { to: ROUTES.dashboard, label: 'Dashboard', icon: DashboardIcon },
+  { to: ROUTES.members, label: 'Family Members', icon: UsersIcon },
+  { to: ROUTES.emergency, label: 'Emergency Profiles', icon: ShieldPlusIcon },
+  { to: ROUTES.documents, label: 'Documents', icon: FileTextIcon },
+  { to: ROUTES.appliances, label: 'Appliances & Maintenance', icon: WrenchIcon },
+  { to: ROUTES.purchases, label: 'Purchase Requests', icon: ShoppingBagIcon },
+  { to: ROUTES.calendar, label: 'Calendar', icon: CalendarIcon },
+  { to: ROUTES.tasks, label: 'Tasks', icon: CheckSquareIcon },
 ];
 
-export default function Sidebar({
-  activeNav,
-  onSelectNav,
-  isOpen,
-  onClose,
-  familyName,
-  user,
-  onLogout,
-}) {
-  const isAdmin = user?.role === 'Family admin';
+function navItemClass({ isActive }) {
+  return `nav-item ${isActive ? 'nav-item--active' : ''}`.trim();
+}
+
+export default function Sidebar({ isOpen, onClose, familyName }) {
   return (
     <>
-      {isOpen && (
-        <div
-          className="sidebar-backdrop"
-          onClick={onClose}
-          aria-hidden="true"
-        />
-      )}
+      {isOpen && <div className="sidebar-backdrop" onClick={onClose} aria-hidden="true" />}
       <aside className={`sidebar ${isOpen ? 'sidebar--open' : ''}`}>
         <div className="sidebar-top">
           <div className="brand">
@@ -56,76 +46,39 @@ export default function Sidebar({
             </span>
           </div>
 
-          <button type="button" className="workspace-switcher">
+          <div className="workspace-switcher workspace-switcher--static">
             <span className="workspace-switcher-icon">
               <HomeIcon size={16} />
             </span>
             <span className="workspace-switcher-text">
-              <span className="workspace-switcher-title">
-                {familyName || 'Sharma Family'}
-              </span>
+              <span className="workspace-switcher-title">{familyName}</span>
               <span className="workspace-switcher-sub">Family workspace</span>
             </span>
-            <ChevronDownIcon className="workspace-switcher-chevron" size={14} />
-          </button>
+          </div>
 
           <div className="nav-section-label">WORKSPACE</div>
 
           <nav className="nav-list" aria-label="Workspace navigation">
-            {WORKSPACE_ITEMS.map((item) => {
-              const Icon = item.icon;
-              const isActive = activeNav === item.id;
-              return (
-                <button
-                  key={item.id}
-                  type="button"
-                  className={`nav-item ${isActive ? 'nav-item--active' : ''}`}
-                  onClick={() => {
-                    onSelectNav(item.id);
-                    onClose();
-                  }}
-                >
-                  <Icon className="nav-item-icon" size={17} />
-                  <span className="nav-item-label">{item.label}</span>
-                  {isActive && (
-                    <ChevronRightIcon className="nav-item-chevron" size={14} />
-                  )}
-                </button>
-              );
-            })}
+            {WORKSPACE_ITEMS.map(({ to, label, icon: Icon }) => (
+              <NavLink key={to} to={to} className={navItemClass} onClick={onClose}>
+                {({ isActive }) => (
+                  <>
+                    <Icon className="nav-item-icon" size={17} />
+                    <span className="nav-item-label">{label}</span>
+                    {isActive && <ChevronRightIcon className="nav-item-chevron" size={14} />}
+                  </>
+                )}
+              </NavLink>
+            ))}
           </nav>
         </div>
 
         <div className="sidebar-bottom">
-          {isAdmin && (
-            <button
-              type="button"
-              className={`nav-item ${activeNav === 'settings' ? 'nav-item--active' : ''}`}
-              onClick={() => {
-                onSelectNav('settings');
-                onClose();
-              }}
-            >
-              <SettingsIcon className="nav-item-icon" size={17} />
-              <span className="nav-item-label">Settings</span>
-            </button>
-          )}
-          <button
-            type="button"
-            className={`nav-item ${activeNav === 'help' ? 'nav-item--active' : ''}`}
-            onClick={() => {
-              onSelectNav('help');
-              onClose();
-            }}
-          >
-            <HelpCircleIcon className="nav-item-icon" size={17} />
-            <span className="nav-item-label">Help center</span>
-          </button>
-          <button
-            type="button"
-            className="nav-item nav-item--logout"
-            onClick={onLogout}
-          >
+          <NavLink to={ROUTES.profile} className={navItemClass} onClick={onClose}>
+            <SettingsIcon className="nav-item-icon" size={17} />
+            <span className="nav-item-label">My profile</span>
+          </NavLink>
+          <button type="button" className="nav-item nav-item--logout" onClick={endSession}>
             <span className="nav-item-logout-spacer" />
             <span className="nav-item-label">Logout</span>
           </button>

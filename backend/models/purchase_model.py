@@ -1,6 +1,17 @@
 from config.db import get_db
 
 VALID_STATUSES = {"Requested", "Approved", "Rejected", "Ordered", "Delivered"}
+REQUESTER_EDITABLE_STATUS = "Requested"
+
+
+def _requester_scope(requester_id):
+    """SQL filter for a non-admin: only their own request, and only before an admin has acted on it."""
+    if requester_id is None:
+        return "", ()
+    return (
+        " AND requested_by = %s AND status = %s",
+        (requester_id, REQUESTER_EDITABLE_STATUS),
+    )
 
 
 def list_purchase_requests(family_id, status_filter=None):
@@ -94,11 +105,7 @@ def update_purchase_status(family_id, item_id, reviewer_name, data):
 def update_purchase_request(family_id, item_id, data, requester_id=None):
     db = get_db()
     try:
-        requester_filter = ""
-        requester_params = ()
-        if requester_id is not None:
-            requester_filter = " AND requested_by = %s"
-            requester_params = (requester_id,)
+        requester_filter, requester_params = _requester_scope(requester_id)
         existing = db.fetch_one(
             "SELECT * FROM purchase_requests WHERE id = %s AND family_id = %s"
             + requester_filter,
@@ -144,11 +151,7 @@ def update_purchase_request(family_id, item_id, data, requester_id=None):
 def delete_purchase_request(family_id, item_id, requester_id=None):
     db = get_db()
     try:
-        requester_filter = ""
-        requester_params = ()
-        if requester_id is not None:
-            requester_filter = " AND requested_by = %s"
-            requester_params = (requester_id,)
+        requester_filter, requester_params = _requester_scope(requester_id)
         existing = db.fetch_one(
             "SELECT id FROM purchase_requests WHERE id = %s AND family_id = %s"
             + requester_filter,

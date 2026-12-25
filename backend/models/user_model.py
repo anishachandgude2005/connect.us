@@ -1,7 +1,14 @@
-import random
-from datetime import datetime, timedelta
+import secrets
+from datetime import datetime, timedelta, timezone
 from werkzeug.security import generate_password_hash, check_password_hash
+from config.constants import (
+    MAX_VERIFICATION_ATTEMPTS,
+    RESEND_COOLDOWN_SECONDS,
+    VERIFICATION_CODE_TTL_MINUTES,
+)
 from config.db import get_db
+
+STORED_DATETIME_FORMAT = "%Y-%m-%d %H:%M:%S"
 
 
 def serialize_user(row):
@@ -21,7 +28,17 @@ def serialize_user(row):
 
 
 def _generate_otp():
-    return f"{random.randint(100000, 999999)}"
+    return f"{secrets.randbelow(900000) + 100000}"
+
+
+def _new_code_expiry():
+    expires_at = datetime.now(timezone.utc) + timedelta(minutes=VERIFICATION_CODE_TTL_MINUTES)
+    return expires_at.strftime(STORED_DATETIME_FORMAT)
+
+
+def _parse_stored_utc(value):
+    # Stored without an offset but always written in UTC; attach it so comparisons are aware-vs-aware.
+    return datetime.strptime(str(value)[:19], STORED_DATETIME_FORMAT).replace(tzinfo=timezone.utc)
 
 
 def find_user_by_email(email):
@@ -45,7 +62,7 @@ def find_user_by_id(user_id):
 
 def create_user(full_name, email, password, family_id=None, role="Member", is_verified=False):
     code = _generate_otp()
-    expires_at = (datetime.utcnow() + timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M:%S")
+    expires_at = _new_code_expiry()
     password_hash = generate_password_hash(password)
 
     db = get_db()
@@ -89,17 +106,28 @@ def verify_user_code(user_id, code):
             return False, "User not found."
         if user["is_verified"]:
             return True, ""
-        if not user.get("verification_code") or user["verification_code"] != str(code).strip():
+        if not user.get("verification_code"):
+            return False, "Request a new verification code."
+        if (user.get("verification_attempts") or 0) >= MAX_VERIFICATION_ATTEMPTS:
+            return False, "Too many incorrect attempts. Request a new code."
+
+        if user["verification_code"] != str(code).strip():
+            db.execute(
+                "UPDATE users SET verification_attempts = verification_attempts + 1 WHERE id = %s",
+                (user_id,),
+            )
             return False, "Invalid verification code."
 
         expires_raw = user.get("verification_expires_at")
-        if expires_raw:
-            expires_dt = datetime.strptime(str(expires_raw)[:19], "%Y-%m-%d %H:%M:%S")
-            if datetime.utcnow() > expires_dt:
-                return False, "Verification code has expired. Please request a new one."
+        if expires_raw and datetime.now(timezone.utc) > _parse_stored_utc(expires_raw):
+            return False, "Verification code has expired. Please request a new one."
 
         db.execute(
-            "UPDATE users SET is_verified = 1, verification_code = NULL WHERE id = %s",
+            """
+            UPDATE users
+            SET is_verified = 1, verification_code = NULL, verification_attempts = 0
+            WHERE id = %s
+            """,
             (user_id,),
         )
         return True, ""
@@ -107,25 +135,56 @@ def verify_user_code(user_id, code):
         db.close()
 
 
+def seconds_until_resend_allowed(user):
+    """Seconds the user must still wait before another code is sent; 0 when allowed."""
+    expires_raw = user.get("verification_expires_at")
+    if not expires_raw:
+        return 0
+    issued_at = _parse_stored_utc(expires_raw) - timedelta(minutes=VERIFICATION_CODE_TTL_MINUTES)
+    elapsed = (datetime.now(timezone.utc) - issued_at).total_seconds()
+    return max(0, int(RESEND_COOLDOWN_SECONDS - elapsed))
+
+
 def regenerate_verification_code(user_id, new_email=None):
     code = _generate_otp()
-    expires_at = (datetime.utcnow() + timedelta(minutes=15)).strftime("%Y-%m-%d %H:%M:%S")
+    expires_at = _new_code_expiry()
     db = get_db()
     try:
         if new_email:
             db.execute(
                 """
                 UPDATE users
-                SET email = %s, verification_code = %s, verification_expires_at = %s
+                SET email = %s, is_verified = 0, verification_code = %s,
+                    verification_expires_at = %s, verification_attempts = 0
                 WHERE id = %s
                 """,
                 (new_email.strip().lower(), code, expires_at, user_id),
             )
         else:
             db.execute(
-                "UPDATE users SET verification_code = %s, verification_expires_at = %s WHERE id = %s",
+                """
+                UPDATE users
+                SET verification_code = %s, verification_expires_at = %s, verification_attempts = 0
+                WHERE id = %s
+                """,
                 (code, expires_at, user_id),
             )
         return code
+    finally:
+        db.close()
+
+
+def update_profile(user_id, *, full_name, phone, date_of_birth, relation):
+    db = get_db()
+    try:
+        db.execute(
+            """
+            UPDATE users
+            SET full_name = %s, phone = %s, date_of_birth = %s, relation = %s
+            WHERE id = %s
+            """,
+            (full_name, phone, date_of_birth, relation, user_id),
+        )
+        return db.fetch_one("SELECT * FROM users WHERE id = %s", (user_id,))
     finally:
         db.close()
