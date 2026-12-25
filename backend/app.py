@@ -16,6 +16,7 @@ from routes.event_routes import events_bp
 from routes.calendar_routes import calendar_bp
 from routes.maintenance_routes import maintenance_bp
 from routes.notification_routes import notifications_bp
+from routes.dashboard_routes import dashboard_bp
 from models.reminder_model import send_due_reminders
 
 load_dotenv()
@@ -37,11 +38,12 @@ app.register_blueprint(events_bp)
 app.register_blueprint(calendar_bp)
 app.register_blueprint(maintenance_bp)
 app.register_blueprint(notifications_bp)
+app.register_blueprint(dashboard_bp)
 
 
 @app.cli.command("send-reminders")
 def send_reminders_command():
-    """Daily job: add missing renewal tasks, then email and notify 30-, 15- and 7-day task reminders."""
+    """Daily job: renewal tasks, 30/15/7-day task reminders, a week's notice of events, old notification cleanup."""
     summary = send_due_reminders()
     click.echo(", ".join(f"{name.replace('_', ' ')}: {count}" for name, count in summary.items()))
 

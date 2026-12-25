@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '../constants/queryKeys';
+import { invalidateWithDashboard } from '../queryClient';
 import { createEvent, deleteEvent, fetchCalendar, updateEvent } from '../services/calendar';
 
 /** The items for one visible range, e.g. a month: { from, to } as 'YYYY-MM-DD'. */
@@ -11,12 +12,13 @@ export function useCalendar({ from, to }) {
   });
 }
 
-// An event can fall in any cached month (yearly ones in all of them), so every range refreshes.
+// An event can fall in any cached month (yearly ones in all of them), so every range refreshes, and so
+// does the dashboard's agenda.
 function useEventMutation(mutationFn) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.calendar }),
+    onSettled: () => invalidateWithDashboard(queryClient, QUERY_KEYS.calendar),
   });
 }
 

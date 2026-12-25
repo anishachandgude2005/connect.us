@@ -192,7 +192,6 @@ class AuthorizationRouteTests(unittest.TestCase):
             ("GET", "/api/documents", "routes.document_routes.list_documents"),
             ("GET", "/api/appliances", "routes.appliance_routes.list_appliances"),
             ("GET", "/api/appliances/4/maintenance", "routes.maintenance_routes.list_maintenance_records"),
-            ("GET", "/api/events", "routes.event_routes.list_events"),
         )
         for method, path, target in cases:
             with self.subTest(path=path):

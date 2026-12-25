@@ -6,6 +6,9 @@ from config.constants import (
     EMAIL_STATUS_FAILED,
     EMAIL_STATUS_PENDING,
     EMAIL_STATUS_SENT,
+    EVENT_REMINDER_DAYS,
+    NOTIFICATION_RETENTION_DAYS,
+    NOTIFICATION_TYPE_EVENT,
     NOTIFICATION_TYPE_TASK,
     REMINDER_ALERTS,
     TASK_STATUS_COMPLETED,
@@ -13,8 +16,10 @@ from config.constants import (
 from config.db import get_db, is_unique_constraint_error
 from config.expiry import days_until, format_display_date
 from config.mailer import app_link, send_email
-from models.document_model import sync_missing_renewal_tasks
-from models.notification_model import create_notification
+from config.timestamps import utc_timestamp_days_ago
+from models.document_model import refresh_renewal_tasks
+from models.event_model import event_occurrences
+from models.notification_model import create_notification, remove_old_read_notifications
 
 # Open tasks due within the longest alert window, with an assignee who can receive email.
 DUE_TASKS_SQL = """
@@ -87,17 +92,66 @@ def _send_alert_email(task, days_left):
     return send_email(task["email"], f"Reminder: {task['title']} is due {_due_phrase(days_left)}", body)
 
 
+def _notify_upcoming_events(db, today):
+    """Tell each active family member about events in the next EVENT_REMINDER_DAYS, once per occurrence.
+
+    The person an event is about (whose birthday it is) is not told. Returns how many notices were added.
+    """
+    end = today + timedelta(days=EVENT_REMINDER_DAYS)
+    # One event's dates are a year apart, so a notice about it from the last reminder window (plus a day
+    # for the UTC timestamps) can only be about this date.
+    since = utc_timestamp_days_ago(EVENT_REMINDER_DAYS + 1)
+    added = 0
+    for family in db.fetch_all("SELECT DISTINCT family_id FROM events"):
+        occurrences = event_occurrences(db, family["family_id"], today, end)
+        if not occurrences:
+            continue
+        members = db.fetch_all(
+            "SELECT id FROM users WHERE family_id = %s AND account_status = %s",
+            (family["family_id"], ACCOUNT_STATUS_ACTIVE),
+        )
+        for day, event in occurrences:
+            already_told = {
+                row["user_id"]
+                for row in db.fetch_all(
+                    "SELECT user_id FROM notifications WHERE notification_type = %s AND reference_id = %s AND created_at >= %s",
+                    (NOTIFICATION_TYPE_EVENT, event["id"], since),
+                )
+            }
+            location = f" At {event['location']}." if event["location"] else ""
+            message = f"{_due_phrase((day - today).days).capitalize()}, on {format_display_date(day.isoformat())}.{location}"
+            for member in members:
+                if member["id"] in already_told or member["id"] == event["related_user_id"]:
+                    continue
+                create_notification(
+                    db, member["id"], NOTIFICATION_TYPE_EVENT, f"Coming up: {event['title']}", message, reference_id=event["id"]
+                )
+                added += 1
+    return added
+
+
 def send_due_reminders():
-    """Add missing renewal tasks, then email and notify the assignee of each open task an alert has come due for.
+    """The daily job, in order:
+    - refresh renewal tasks (new ones for documents now within their window, High once expired)
+    - email and notify the assignee of each open task an alert has come due for
+    - notify the family of events in the coming week
+    - delete notifications read more than NOTIFICATION_RETENTION_DAYS ago
 
     Returns counts of what it did, for the command's output.
     """
-    summary = {"renewal_tasks": 0, "emails_sent": 0, "emails_failed": 0, "notifications": 0}
+    summary = {
+        "renewal_tasks": 0,
+        "emails_sent": 0,
+        "emails_failed": 0,
+        "task_notifications": 0,
+        "event_notifications": 0,
+        "notifications_removed": 0,
+    }
     today = date.today()
     db = get_db()
     try:
         with db.transaction():
-            summary["renewal_tasks"] = sync_missing_renewal_tasks(db)
+            summary["renewal_tasks"] = refresh_renewal_tasks(db)
 
         tasks = db.fetch_all(
             DUE_TASKS_SQL,
@@ -112,7 +166,7 @@ def send_due_reminders():
             days_left = days_until(task["due_date"], today)
             alert_type = reminder_alert(days_left)
             log_id, notified = _start_alert(db, task, alert_type, days_left)
-            summary["notifications"] += int(notified)
+            summary["task_notifications"] += int(notified)
             if not log_id:
                 continue
             # Sent outside any transaction: a slow mail server must not hold the database.
@@ -122,6 +176,10 @@ def send_due_reminders():
                 (EMAIL_STATUS_SENT if delivered else EMAIL_STATUS_FAILED, log_id),
             )
             summary["emails_sent" if delivered else "emails_failed"] += 1
+
+        with db.transaction():
+            summary["event_notifications"] = _notify_upcoming_events(db, today)
+            summary["notifications_removed"] = remove_old_read_notifications(db, NOTIFICATION_RETENTION_DAYS)
         return summary
     finally:
         db.close()

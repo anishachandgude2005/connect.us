@@ -56,6 +56,7 @@
 }
 
 .hero-date {
+  text-transform: uppercase;
   display: inline-flex;
   align-items: center;
   gap: 7px;
@@ -91,6 +92,12 @@
   background: rgba(255, 255, 255, 0.12);
   border: 1px solid rgba(255, 255, 255, 0.18);
   backdrop-filter: blur(8px);
+  color: inherit;
+  transition: background-color 0.15s ease;
+}
+
+.agenda-card:hover {
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .agenda-date-badge {
@@ -107,6 +114,7 @@
 }
 
 .agenda-month {
+  text-transform: uppercase;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -126,6 +134,7 @@
 }
 
 .agenda-label {
+  text-transform: uppercase;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.08em;
@@ -145,11 +154,12 @@
 /* KPI Stats Grid */
 .stats-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 16px;
 }
 
 .stat-card {
+  color: inherit;
   background-color: var(--bg-surface);
   border: 1px solid var(--border-color);
   border-radius: 14px;
@@ -259,37 +269,7 @@
   background-color: var(--bg-purple-tint);
 }
 
-/* Progress Bar */
-.progress-row {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-bottom: 14px;
-}
-
-.progress-track {
-  flex: 1;
-  height: 6px;
-  border-radius: 999px;
-  background-color: var(--bg-purple-soft);
-  overflow: hidden;
-}
-
-.progress-fill {
-  height: 100%;
-  border-radius: 999px;
-  background-color: var(--purple-primary);
-  transition: width 0.25s ease;
-}
-
-.progress-label {
-  font-size: 12px;
-  color: var(--text-secondary);
-  font-weight: 500;
-  white-space: nowrap;
-}
-
-/* List Rows */
+/* Widget lists */
 .card-list {
   display: flex;
   flex-direction: column;
@@ -311,10 +291,6 @@
 
 .list-row:last-child {
   padding-bottom: 4px;
-}
-
-.list-row--interactive {
-  cursor: pointer;
 }
 
 .list-row-left {
@@ -378,6 +354,19 @@
   text-overflow: ellipsis;
 }
 
+.list-row-title--wrap {
+  white-space: normal;
+}
+
+.list-row-link {
+  color: var(--text-primary);
+}
+
+.list-row-link:hover {
+  color: var(--purple-primary);
+  text-decoration: underline;
+}
+
 .list-row-title--done {
   text-decoration: line-through;
   color: var(--text-muted);
@@ -388,6 +377,11 @@
   color: var(--text-secondary);
 }
 
+.list-row-meta--danger {
+  color: var(--badge-danger-text);
+  font-weight: 500;
+}
+
 .activity-time {
   font-size: 12px;
   color: var(--text-muted);
@@ -396,6 +390,22 @@
 }
 
 /* Task Checkbox */
+.task-check {
+  position: relative;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.task-checkbox-native:focus-visible + .task-checkbox {
+  outline: 2px solid var(--purple-primary);
+  outline-offset: 2px;
+}
+
+.task-checkbox-native:disabled + .task-checkbox {
+  cursor: default;
+  opacity: 0.7;
+}
+
 .task-checkbox-native {
   position: absolute;
   opacity: 0;
@@ -423,9 +433,7 @@
 }
 
 .card-footer-note {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
+  display: block;
   margin-top: 14px;
   padding-top: 12px;
   border-top: 1px solid var(--border-color);
@@ -433,10 +441,14 @@
   color: var(--text-secondary);
 }
 
-.empty-state {
-  font-size: 13px;
-  color: var(--text-muted);
-  padding: 14px 0;
+/* Scoped: the global .empty-state (Modules.css) serves every other page. */
+.dashboard-widget .empty-state {
+  border: none;
+  padding: 24px 12px;
+}
+
+.dashboard-widget .empty-state p {
+  margin-bottom: 0;
 }
 
 @media (max-width: 1120px) {

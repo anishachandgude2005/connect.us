@@ -1,14 +1,13 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
 import '../styles/Header.css';
 import { ROUTES } from '../constants/routes';
 import { endSession } from '../services/session';
 import { getFirstName, getGreeting, getInitials } from '../utils/format';
-import { ChevronDownIcon, LogOutIcon, MenuIcon, SearchIcon, SettingsIcon } from './Icons';
+import { ChevronDownIcon, LogOutIcon, MenuIcon, SettingsIcon } from './Icons';
 import NotificationBell from './NotificationBell';
 
-export default function Header({ user, showSearch, searchQuery, onSearchChange, onOpenSidebar }) {
-  const searchInputRef = useRef(null);
+export default function Header({ user, onOpenSidebar }) {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
 
   const firstName = getFirstName(user?.full_name);
@@ -17,18 +16,6 @@ export default function Header({ user, showSearch, searchQuery, onSearchChange, 
   function closeMenuOnEscape(event) {
     if (event.key === 'Escape') setIsMenuOpen(false);
   }
-
-  useEffect(() => {
-    if (!showSearch) return undefined;
-    function focusSearchOnShortcut(event) {
-      if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        searchInputRef.current?.focus();
-      }
-    }
-    window.addEventListener('keydown', focusSearchOnShortcut);
-    return () => window.removeEventListener('keydown', focusSearchOnShortcut);
-  }, [showSearch]);
 
   return (
     <header className="topbar">
@@ -43,21 +30,6 @@ export default function Header({ user, showSearch, searchQuery, onSearchChange, 
       </div>
 
       <div className="topbar-right">
-        {showSearch && (
-          <label className="search-box" aria-label="Search this page">
-            <SearchIcon className="search-box-icon" size={16} />
-            <input
-              ref={searchInputRef}
-              type="text"
-              className="search-box-input"
-              placeholder="Search this page..."
-              value={searchQuery}
-              onChange={(event) => onSearchChange(event.target.value)}
-            />
-            <kbd className="search-box-kbd">⌘K</kbd>
-          </label>
-        )}
-
         <NotificationBell />
 
         <div className="user-menu" onKeyDown={closeMenuOnEscape}>

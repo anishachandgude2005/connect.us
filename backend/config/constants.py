@@ -49,9 +49,11 @@ TASK_STATUS_PENDING = "Pending"
 TASK_STATUS_IN_PROGRESS = "In Progress"
 TASK_STATUS_COMPLETED = "Completed"
 TASK_STATUSES = (TASK_STATUS_PENDING, TASK_STATUS_IN_PROGRESS, TASK_STATUS_COMPLETED)
-# Derived, never stored: an open task whose due date has passed. Usable as a list filter.
+# Derived, never stored, and usable as list filters: Overdue is an open task whose due date has
+# passed; Open is any task not completed.
 TASK_STATUS_OVERDUE = "Overdue"
-TASK_FILTER_STATUSES = TASK_STATUSES + (TASK_STATUS_OVERDUE,)
+TASK_STATUS_OPEN = "Open"
+TASK_FILTER_STATUSES = TASK_STATUSES + (TASK_STATUS_OVERDUE, TASK_STATUS_OPEN)
 TASK_ORIGIN_AUTO = "auto"
 TASK_ORIGIN_MANUAL = "manual"
 TASK_ORIGINS = (TASK_ORIGIN_AUTO, TASK_ORIGIN_MANUAL)
@@ -102,18 +104,32 @@ CALENDAR_ITEM_TYPES = (
 # Long enough for a year view; keeps one request from reading every row.
 CALENDAR_MAX_RANGE_DAYS = 366
 
-# NOTIFICATIONS.notification_type: reference_id is the id of the record this names. Reminders are
-# always about a task (documents and maintenance get a task first), so only these two are used.
+# NOTIFICATIONS.notification_type: reference_id is the id of the record this names. Documents and
+# maintenance get a task first, so their reminders are Task notifications.
 NOTIFICATION_TYPE_TASK = "Task"
+NOTIFICATION_TYPE_EVENT = "Event"
 NOTIFICATION_TYPE_PURCHASE = "Purchase"
-NOTIFICATION_TYPES = (NOTIFICATION_TYPE_TASK, NOTIFICATION_TYPE_PURCHASE)
+NOTIFICATION_TYPES = (NOTIFICATION_TYPE_TASK, NOTIFICATION_TYPE_EVENT, NOTIFICATION_TYPE_PURCHASE)
 NOTIFICATION_STATUS_UNREAD = "Unread"
 NOTIFICATION_STATUS_READ = "Read"
 NOTIFICATION_STATUSES = (NOTIFICATION_STATUS_UNREAD, NOTIFICATION_STATUS_READ)
 NOTIFICATION_TITLE_MAX_LENGTH = 150
+# Read notifications are deleted after this long; unread ones stay until they are read.
+NOTIFICATION_RETENTION_DAYS = 90
+# How far ahead the family hears about an event, in the app only (EMAIL_LOGS covers tasks).
+EVENT_REMINDER_DAYS = 7
 
 # EMAIL_LOGS.alert_type, keyed by how many days before the due date it goes out (most urgent first).
 REMINDER_ALERTS = {7: "7-day", 15: "15-day", 30: "30-day"}
 EMAIL_STATUS_PENDING = "pending"
 EMAIL_STATUS_SENT = "sent"
 EMAIL_STATUS_FAILED = "failed"
+
+# The appliance list's `service` filter: a scheduled visit due within EXPIRY_WARNING_DAYS, or overdue.
+APPLIANCE_SERVICE_DUE = "due"
+
+DASHBOARD_UPCOMING_DAYS = 30
+# Rows in each dashboard list (upcoming dates, my tasks, recent activity).
+DASHBOARD_LIST_LIMIT = 6
+# Recent activity items use the calendar's item types, plus purchase requests.
+ACTIVITY_PURCHASE = "purchase"

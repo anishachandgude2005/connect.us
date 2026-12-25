@@ -45,20 +45,7 @@ def occurrences_between(event_date, is_recurring_yearly, start, end):
     return [day for day in days if start <= day <= end and day >= first]
 
 
-def next_occurrence(event_date, is_recurring_yearly, today=None):
-    """The event's next date from today on; a one-off event that has passed keeps its own date."""
-    today = today or date.today()
-    first = date.fromisoformat(as_date_text(event_date))
-    if not is_recurring_yearly or first >= today:
-        return first
-    this_year = _date_in_year(today.year, first.month, first.day)
-    return this_year if this_year >= today else _date_in_year(today.year + 1, first.month, first.day)
-
-
-def serialize_event(row, today=None):
-    today = today or date.today()
-    upcoming = next_occurrence(row["event_date"], row["is_recurring_yearly"], today)
-    days_until = (upcoming - today).days
+def serialize_event(row):
     return {
         "id": row["id"],
         "title": row["title"],
@@ -72,10 +59,6 @@ def serialize_event(row, today=None):
         "related_user_name": row.get("related_user_name"),
         "created_by": row["created_by"],
         "created_by_name": row.get("created_by_name"),
-        # The legacy dashboard reads these three until module 9 replaces it.
-        "next_occurrence": upcoming.isoformat(),
-        "days_until": days_until,
-        "is_past": days_until < 0,
         "created_at": to_utc_iso(row.get("created_at")),
         "updated_at": to_utc_iso(row.get("updated_at")),
     }
@@ -88,16 +71,6 @@ def _fetch_event(db, family_id, event_id):
 def _check_related_user(db, family_id, user_id):
     if user_id and not db.fetch_one("SELECT id FROM users WHERE id = %s AND family_id = %s", (user_id, family_id)):
         raise ValidationError("Choose someone from your family.")
-
-
-def list_events(family_id):
-    """Every family event: upcoming ones soonest first, then past ones most recent first."""
-    db = get_db()
-    try:
-        events = [serialize_event(row) for row in db.fetch_all(EVENT_SELECT + " WHERE e.family_id = %s", (family_id,))]
-    finally:
-        db.close()
-    return sorted(events, key=lambda event: (event["is_past"], abs(event["days_until"]), event["id"]))
 
 
 def event_occurrences(db, family_id, start, end):

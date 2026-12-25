@@ -8,7 +8,7 @@ from flask import Flask
 from config.db import DBConnection, _init_sqlite_tables
 from config.errors import register_error_handlers
 from models import document_model, maintenance_model
-from models.event_model import next_occurrence, occurrences_between
+from models.event_model import occurrences_between
 from routes.calendar_routes import calendar_bp
 from routes.event_routes import events_bp
 
@@ -189,7 +189,6 @@ class CalendarRouteTests(unittest.TestCase):
 
     def test_members_see_events_but_only_admins_change_them(self):
         event = self.add_event()
-        self.assertEqual(self.request_as(MEMBER_ONE, "GET", "/api/events").status_code, 200)
         for method, path in (("POST", "/api/events"), ("PUT", f"/api/events/{event['id']}"), ("DELETE", f"/api/events/{event['id']}")):
             with self.subTest(method=method):
                 response = self.request_as(MEMBER_ONE, method, path, json={"title": "Mine", "event_date": days_from_today(1)})
@@ -200,17 +199,7 @@ class CalendarRouteTests(unittest.TestCase):
         body = {"title": "Taken over", "event_date": days_from_today(1)}
         self.assertEqual(self.request_as(OUTSIDER, "PUT", f"/api/events/{event['id']}", json=body).status_code, 404)
         self.assertEqual(self.request_as(OUTSIDER, "DELETE", f"/api/events/{event['id']}").status_code, 404)
-        self.assertEqual(self.request_as(OUTSIDER, "GET", "/api/events").get_json()["events"], [])
-
-    def test_event_list_puts_upcoming_events_first(self):
-        past = self.add_event(title="Last week's party", event_date=days_from_today(-7))
-        soon = self.add_event(title="Dinner", event_date=days_from_today(2))
-        yearly = self.add_event(title="Anniversary", event_date=days_from_today(-1), is_recurring_yearly=True)
-        events = self.request_as(MEMBER_ONE, "GET", "/api/events").get_json()["events"]
-        self.assertEqual([event["id"] for event in events], [soon["id"], yearly["id"], past["id"]])
-        self.assertEqual(events[0]["days_until"], 2)
-        self.assertTrue(events[2]["is_past"])
-        self.assertGreater(events[1]["days_until"], 300)
+        self.assertEqual(self.calendar(OUTSIDER, start=0, end=5), [])
 
     def test_yearly_events_repeat_from_their_first_date(self):
         leap_day = "2024-02-29"
@@ -220,8 +209,6 @@ class CalendarRouteTests(unittest.TestCase):
         )
         self.assertEqual(occurrences_between("2027-06-10", True, date(2026, 1, 1), date(2026, 12, 31)), [])
         self.assertEqual(occurrences_between("2026-06-10", False, date(2027, 1, 1), date(2027, 12, 31)), [])
-        self.assertEqual(next_occurrence("2030-01-05", True, today=date(2026, 12, 25)), date(2030, 1, 5))
-        self.assertEqual(next_occurrence("2000-01-05", True, today=date(2026, 12, 25)), date(2027, 1, 5))
 
     # ---- Calendar feed
 
@@ -305,7 +292,7 @@ class CalendarRouteTests(unittest.TestCase):
         self.assertEqual(self.calendar(ADMIN, start=0, end=0), [])
 
     def test_unauthenticated_requests_receive_401(self):
-        for method, path in (("GET", "/api/calendar?from=2026-01-01&to=2026-01-31"), ("GET", "/api/events"), ("POST", "/api/events")):
+        for method, path in (("GET", "/api/calendar?from=2026-01-01&to=2026-01-31"), ("POST", "/api/events")):
             with self.subTest(method=method, path=path):
                 self.assertEqual(self.request_as(ADMIN, method, path, authenticated=False).status_code, 401)
 

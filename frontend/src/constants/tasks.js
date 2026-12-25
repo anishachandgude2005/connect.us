@@ -9,8 +9,10 @@ export const TASK_STATUS = {
 
 export const TASK_STATUSES = Object.values(TASK_STATUS);
 
-// Derived by the API (open and past its due date); a list filter, never a stored status.
+// Derived by the API, list filters and never stored statuses: Overdue is open and past its due date,
+// Open is anything not completed.
 export const TASK_STATUS_OVERDUE = 'Overdue';
+export const TASK_STATUS_OPEN = 'Open';
 
 export const TASK_STATUS_BADGE_VARIANT = {
   [TASK_STATUS.pending]: 'warning',
@@ -20,6 +22,7 @@ export const TASK_STATUS_BADGE_VARIANT = {
 
 export const TASK_STATUS_FILTER_OPTIONS = [
   { value: '', label: 'All' },
+  { value: TASK_STATUS_OPEN, label: TASK_STATUS_OPEN },
   { value: TASK_STATUS.pending, label: TASK_STATUS.pending },
   { value: TASK_STATUS.inProgress, label: TASK_STATUS.inProgress },
   { value: TASK_STATUS_OVERDUE, label: TASK_STATUS_OVERDUE },

@@ -1,8 +1,9 @@
-import { purchasePath, taskPath } from './routes';
+import { ROUTES, purchasePath, taskPath } from './routes';
 
 // Mirrors NOTIFICATION_TYPES and NOTIFICATION_STATUSES in backend/config/constants.py.
 export const NOTIFICATION_TYPE = {
   task: 'Task',
+  event: 'Event',
   purchase: 'Purchase',
 };
 
@@ -14,6 +15,8 @@ export const NOTIFICATION_STATUS = {
 /** Where clicking a notification goes: the record its reference_id names. */
 export const NOTIFICATION_PATH = {
   [NOTIFICATION_TYPE.task]: taskPath,
+  // Event reminders come at most a week ahead, so the event is in this month's view or the next.
+  [NOTIFICATION_TYPE.event]: () => ROUTES.calendar,
   [NOTIFICATION_TYPE.purchase]: purchasePath,
 };
 

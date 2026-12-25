@@ -1,5 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '../constants/queryKeys';
+import { invalidateWithDashboard } from '../queryClient';
 import { DEFAULT_PAGE_SIZE } from '../constants/ui';
 import {
   changePurchaseStatus,
@@ -24,7 +25,7 @@ function usePurchaseMutation(mutationFn) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn,
-    onSettled: () => queryClient.invalidateQueries({ queryKey: QUERY_KEYS.purchases }),
+    onSettled: () => invalidateWithDashboard(queryClient, QUERY_KEYS.purchases),
   });
 }
 

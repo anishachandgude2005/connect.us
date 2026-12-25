@@ -1,6 +1,5 @@
 import { Navigate, createBrowserRouter } from 'react-router';
 import AppLayout from './components/layout/AppLayout';
-import LegacyPage from './components/routing/LegacyPage';
 import SessionGate from './components/routing/SessionGate';
 import { AppLoadingState } from './components/ui/FullPageState';
 import { ROUTES } from './constants/routes';
@@ -10,20 +9,6 @@ import { SESSION_STAGE } from './utils/session';
 function lazyPage(load) {
   return async () => ({ Component: (await load()).default });
 }
-
-// Pages not rebuilt yet still need the LegacyPage adapter and read the header search box.
-function lazyLegacyPage(load) {
-  return async () => {
-    const { default: Page } = await load();
-    return { element: <LegacyPage component={Page} /> };
-  };
-}
-
-const LEGACY_SEARCH = { legacySearch: true };
-
-const LEGACY_PAGES = [
-  { path: ROUTES.dashboard, load: () => import('./pages/Dashboard') },
-];
 
 export const router = createBrowserRouter([
   {
@@ -55,7 +40,7 @@ export const router = createBrowserRouter([
           {
             element: <AppLayout />,
             children: [
-              ...LEGACY_PAGES.map(({ path, load }) => ({ path, lazy: lazyLegacyPage(load), handle: LEGACY_SEARCH })),
+              { path: ROUTES.dashboard, lazy: lazyPage(() => import('./pages/dashboard/DashboardPage')) },
               { path: ROUTES.members, lazy: lazyPage(() => import('./pages/members/MembersPage')) },
               { path: ROUTES.emergency, lazy: lazyPage(() => import('./pages/emergency/EmergencyPage')) },
               { path: ROUTES.documents, lazy: lazyPage(() => import('./pages/documents/DocumentsPage')) },

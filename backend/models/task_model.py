@@ -8,6 +8,7 @@ from config.constants import (
     TASK_ORIGIN_AUTO,
     TASK_STATUS_COMPLETED,
     TASK_STATUS_IN_PROGRESS,
+    TASK_STATUS_OPEN,
     TASK_STATUS_OVERDUE,
     TASK_STATUS_PENDING,
     TASK_STATUSES,
@@ -124,7 +125,7 @@ def tasks_visible_to(user):
     return " AND (t.assigned_to = %s OR t.created_by = %s)", (user["id"], user["id"])
 
 
-def _summary(db, family_id, visibility_sql, visibility_params, today):
+def task_summary(db, family_id, visibility_sql, visibility_params, today):
     """Counts each task once, so the buckets add up to the total: an open task past its due date
     is Overdue only, not also Pending or In Progress. The status filters still go by stored status."""
     row = db.fetch_one(
@@ -168,6 +169,9 @@ def list_tasks(family_id, user, list_params, *, status=None, priority=None, assi
     if status == TASK_STATUS_OVERDUE:
         from_sql += f" AND {OVERDUE_SQL}"
         params += (today,)
+    elif status == TASK_STATUS_OPEN:
+        from_sql += " AND t.status != %s"
+        params += (TASK_STATUS_COMPLETED,)
     elif status:
         from_sql += " AND t.status = %s"
         params += (status,)
@@ -187,7 +191,7 @@ def list_tasks(family_id, user, list_params, *, status=None, priority=None, assi
     db = get_db()
     try:
         rows, pagination = fetch_page(db, select_sql=TASK_SELECT, from_sql=from_sql, params=params, list_params=list_params)
-        summary = _summary(db, family_id, visibility_sql, visibility_params, today)
+        summary = task_summary(db, family_id, visibility_sql, visibility_params, today)
         return [serialize_task(row) for row in rows], pagination, summary
     finally:
         db.close()

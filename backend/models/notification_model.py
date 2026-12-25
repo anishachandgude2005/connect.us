@@ -6,7 +6,7 @@ from config.constants import (
 )
 from config.db import get_db
 from config.pagination import fetch_page
-from config.timestamps import to_utc_iso
+from config.timestamps import to_utc_iso, utc_timestamp_days_ago
 
 NOTIFICATION_SELECT = (
     "SELECT id, title, message, notification_type, status, reference_id, created_at, read_at"
@@ -98,3 +98,14 @@ def mark_all_notifications_read(user_id):
         )
     finally:
         db.close()
+
+
+def remove_old_read_notifications(db, older_than_days):
+    """Delete notifications read more than `older_than_days` ago; returns how many went."""
+    cutoff = utc_timestamp_days_ago(older_than_days)
+    condition = " FROM notifications WHERE status = %s AND read_at < %s"
+    params = (NOTIFICATION_STATUS_READ, cutoff)
+    removed = db.fetch_one("SELECT COUNT(*) AS total" + condition, params)["total"]
+    if removed:
+        db.execute("DELETE" + condition, params)
+    return removed

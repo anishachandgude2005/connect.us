@@ -204,9 +204,10 @@ The Flask development server runs at `http://127.0.0.1:5000/`.
 #### Daily reminders
 
 `send-reminders` runs these steps:
-- Adds renewal tasks for documents that have come within 30 days of expiry.
-- Emails the assignee of each open task 30, 15 and 7 days before it is due.
-- Adds the matching in-app notifications.
+- Adds renewal tasks for documents that have come within 30 days of expiry, and raises a renewal task to High priority once its document has expired.
+- Emails the assignee of each open task 30, 15 and 7 days before it is due, and adds the matching in-app notifications.
+- Tells each family member in the app about events in the coming week. The person a birthday or anniversary is about isn't told.
+- Deletes notifications that were read more than 90 days ago.
 
 Each email is recorded in `email_logs`, so running the command twice sends nothing new. A failed email is retried on the next run. Run it from `backend/`:
 

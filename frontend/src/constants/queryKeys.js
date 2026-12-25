@@ -18,6 +18,7 @@ export const QUERY_KEYS = {
   tasks: ['tasks'],
   taskList: ['tasks', 'list'],
   calendar: ['calendar'],
+  dashboard: ['dashboard'],
   notifications: ['notifications'],
   notificationList: ['notifications', 'list'],
   notificationUnreadCount: ['notifications', 'unreadCount'],

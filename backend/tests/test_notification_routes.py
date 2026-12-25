@@ -251,7 +251,7 @@ class ReminderJobTests(NotificationTestCase):
 
         summary = send_due_reminders()
 
-        self.assertEqual(summary, {"renewal_tasks": 0, "emails_sent": 1, "emails_failed": 0, "notifications": 1})
+        self.assertEqual(summary, {"renewal_tasks": 0, "emails_sent": 1, "emails_failed": 0, "task_notifications": 1, "event_notifications": 0, "notifications_removed": 0})
         [email] = self.sent_emails
         self.assertEqual(email["to"], "user2@example.com")
         self.assertEqual(email["subject"], "Reminder: Service AC is due in 5 days")
@@ -264,7 +264,7 @@ class ReminderJobTests(NotificationTestCase):
 
         rerun = send_due_reminders()
 
-        self.assertEqual(rerun, {"renewal_tasks": 0, "emails_sent": 0, "emails_failed": 0, "notifications": 0})
+        self.assertEqual(rerun, {"renewal_tasks": 0, "emails_sent": 0, "emails_failed": 0, "task_notifications": 0, "event_notifications": 0, "notifications_removed": 0})
         self.assertEqual(len(self.sent_emails), 1)
         self.assertEqual(len(self.notifications_for(MEMBER_ONE)), 1)
 
@@ -300,13 +300,13 @@ class ReminderJobTests(NotificationTestCase):
 
         failed = send_due_reminders()
 
-        self.assertEqual((failed["emails_failed"], failed["notifications"]), (1, 1))
+        self.assertEqual((failed["emails_failed"], failed["task_notifications"]), (1, 1))
         self.assertEqual(self.email_logs()[0]["delivery_status"], "failed")
 
         self.email_delivers = True
         retried = send_due_reminders()
 
-        self.assertEqual((retried["emails_sent"], retried["notifications"]), (1, 0))
+        self.assertEqual((retried["emails_sent"], retried["task_notifications"]), (1, 0))
         [log] = self.email_logs()
         self.assertEqual(log["delivery_status"], "sent")
         self.assertEqual(len(self.notifications_for(MEMBER_ONE)), 1)
@@ -339,6 +339,71 @@ class ReminderJobTests(NotificationTestCase):
 
         self.assertEqual(send_due_reminders()["renewal_tasks"], 0)
         self.assertEqual(self.db.fetch_one("SELECT COUNT(*) AS total FROM tasks")["total"], 1)
+
+    def test_a_renewal_task_turns_high_priority_once_its_document_expires(self):
+        # Saved while expiring soon (Medium); the document expired since.
+        document_id = self.db.execute(
+            "INSERT INTO documents (family_id, title, category, owner_id, expiry_date, created_by) "
+            "VALUES (%s, 'Car PUC', 'Vehicle', %s, %s, %s)",
+            (FAMILY, MEMBER_ONE, days_from_today(-1), ADMIN),
+        )
+        self.db.execute(
+            "INSERT INTO tasks (family_id, title, assigned_to, priority, due_date, document_id, is_auto_generated) "
+            "VALUES (%s, 'Renew Car PUC', %s, 'Medium', %s, %s, 1)",
+            (FAMILY, MEMBER_ONE, days_from_today(-1), document_id),
+        )
+
+        self.assertEqual(send_due_reminders()["renewal_tasks"], 1)
+
+        task = self.db.fetch_one("SELECT priority FROM tasks WHERE document_id = %s", (document_id,))
+        self.assertEqual(task["priority"], "High")
+        self.assertEqual(send_due_reminders()["renewal_tasks"], 0)
+
+    def add_event(self, title, event_date, **fields):
+        columns = {"family_id": FAMILY, "title": title, "event_date": event_date, "created_by": ADMIN, **fields}
+        return self.db.execute(
+            f"INSERT INTO events ({', '.join(columns)}) VALUES ({', '.join(['%s'] * len(columns))})",
+            tuple(columns.values()),
+        )
+
+    def test_the_family_hears_about_an_event_a_week_ahead_once(self):
+        birthday = date.today() + timedelta(days=7)
+        event_id = self.add_event(
+            "Ravi's birthday", f"2000-{birthday:%m-%d}", event_type="Birthday", is_recurring_yearly=1,
+            related_user_id=MEMBER_ONE, location="Home",
+        )
+        self.add_event("Too far off", days_from_today(8))
+        self.db.execute("INSERT INTO events (family_id, title, event_date, created_by) VALUES (%s, 'Elsewhere', %s, %s)",
+                        (OTHER_FAMILY, days_from_today(2), OUTSIDER))
+        self.db.execute("UPDATE users SET account_status = 'inactive' WHERE id = %s", (MEMBER_TWO,))
+
+        summary = send_due_reminders()
+
+        # Not Ravi (it's his birthday), not the inactive member, not the other family's event.
+        self.assertEqual(summary["event_notifications"], 2)
+        [notification] = self.notifications_for(ADMIN)
+        self.assertEqual(
+            (notification["notification_type"], notification["reference_id"], notification["title"], notification["message"]),
+            ("Event", event_id, "Coming up: Ravi's birthday", f"In 7 days, on {format_display_date(birthday.isoformat())}. At Home."),
+        )
+        self.assertEqual(self.notifications_for(MEMBER_ONE), [])
+        self.assertEqual(self.notifications_for(MEMBER_TWO), [])
+        self.assertEqual([row["title"] for row in self.notifications_for(OUTSIDER)], ["Coming up: Elsewhere"])
+
+        self.assertEqual(send_due_reminders()["event_notifications"], 0)
+
+    def test_old_read_notifications_are_removed(self):
+        old_read = self.add_notification(MEMBER_ONE, "Old and read", status="Read")
+        recent_read = self.add_notification(MEMBER_ONE, "Recently read", status="Read")
+        old_unread = self.add_notification(MEMBER_ONE, "Old but unread")
+        self.db.execute("UPDATE notifications SET read_at = datetime('now', '-91 days') WHERE id = %s", (old_read,))
+        self.db.execute("UPDATE notifications SET read_at = datetime('now', '-89 days') WHERE id = %s", (recent_read,))
+        self.db.execute("UPDATE notifications SET created_at = datetime('now', '-200 days') WHERE id = %s", (old_unread,))
+
+        summary = send_due_reminders()
+
+        self.assertEqual(summary["notifications_removed"], 1)
+        self.assertEqual([row["title"] for row in self.notifications_for(MEMBER_ONE)], ["Recently read", "Old but unread"])
 
 
 class MailerTests(unittest.TestCase):

@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 SQL_TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
 
@@ -16,3 +16,8 @@ def to_utc_iso(value):
     if value.tzinfo is None:
         value = value.replace(tzinfo=timezone.utc)
     return value.astimezone(timezone.utc).isoformat().replace("+00:00", "Z")
+
+
+def utc_timestamp_days_ago(days):
+    """'YYYY-MM-DD HH:MM:SS' for `days` ago in UTC, to compare with CURRENT_TIMESTAMP columns."""
+    return (datetime.now(timezone.utc) - timedelta(days=days)).strftime(SQL_TIMESTAMP_FORMAT)

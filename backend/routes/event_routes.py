@@ -1,6 +1,6 @@
 from flask import Blueprint, g, jsonify
 
-from config.auth_utils import admin_required, family_required
+from config.auth_utils import admin_required
 from config.constants import EVENT_TYPE_OTHER, EVENT_TYPES, NOTES_MAX_LENGTH
 from config.validation import (
     json_body,
@@ -12,7 +12,7 @@ from config.validation import (
     required_date,
     required_text,
 )
-from models.event_model import create_event, delete_event, list_events, update_event
+from models.event_model import create_event, delete_event, update_event
 
 events_bp = Blueprint("events", __name__, url_prefix="/api/events")
 
@@ -29,14 +29,6 @@ def _event_details(data):
         "is_recurring_yearly": optional_bool(data, "is_recurring_yearly", "Repeat yearly"),
         "related_user_id": optional_id(data, "related_user_id", "Related person"),
     }
-
-
-@events_bp.route("", methods=["GET"])
-@family_required
-def get_events():
-    """Every event with its next date. The calendar reads GET /api/calendar instead; the legacy
-    dashboard still reads this until module 9."""
-    return jsonify({"events": list_events(g.current_user["family_id"])})
 
 
 @events_bp.route("", methods=["POST"])

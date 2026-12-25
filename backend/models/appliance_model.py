@@ -28,6 +28,11 @@ APPLIANCE_SELECT = f"""
 """
 APPLIANCE_FROM = " FROM appliances a LEFT JOIN users creator ON creator.id = a.created_by"
 COVER_COLUMNS = {"warranty_status": "a.warranty_end_date", "amc_status": "a.amc_end_date"}
+# A scheduled visit on or before the given day (the end of the expiry window), overdue ones included.
+SERVICE_DUE_SQL = (
+    "EXISTS (SELECT 1 FROM maintenance_records mr WHERE mr.appliance_id = a.id "
+    f"AND mr.status = '{MAINTENANCE_STATUS_SCHEDULED}' AND mr.maintenance_date <= %s)"
+)
 
 
 def serialize_appliance(row):
@@ -79,7 +84,16 @@ def _summary(db, family_id, window):
     }
 
 
-def list_appliances(family_id, list_params, *, warranty_status=None, amc_status=None):
+def count_service_due(db, family_id, window):
+    """Appliances with a visit due within the expiry window or overdue, as the `service` filter lists them."""
+    row = db.fetch_one(
+        f"SELECT COUNT(*) AS total FROM appliances a WHERE a.family_id = %s AND {SERVICE_DUE_SQL}",
+        (family_id, window["warn_until"]),
+    )
+    return int(row["total"] or 0)
+
+
+def list_appliances(family_id, list_params, *, warranty_status=None, amc_status=None, service_due=False):
     """Returns (appliances, pagination, summary); the summary counts the whole family, ignoring filters."""
     window = expiry_window()
     search_sql, params = search_filter(APPLIANCE_SEARCH_COLUMNS, list_params.search)
@@ -92,6 +106,9 @@ def list_appliances(family_id, list_params, *, warranty_status=None, amc_status=
             )
             from_sql += status_sql
             params += status_params
+    if service_due:
+        from_sql += f" AND {SERVICE_DUE_SQL}"
+        params += (window["warn_until"],)
 
     db = get_db()
     try:

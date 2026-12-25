@@ -1,7 +1,7 @@
 from flask import Blueprint, g, jsonify, request
 
 from config.auth_utils import admin_required, family_required
-from config.constants import COVER_STATUSES, NOTES_MAX_LENGTH
+from config.constants import APPLIANCE_SERVICE_DUE, COVER_STATUSES, NOTES_MAX_LENGTH
 from config.pagination import parse_list_params
 from config.validation import (
     ValidationError,
@@ -67,7 +67,13 @@ def get_appliances():
         value = request.args.get(name) or None
         cover_filters[name] = value and one_of(value, COVER_STATUSES, name)
 
-    appliances, pagination, summary = list_appliances(g.current_user["family_id"], list_params, **cover_filters)
+    service = request.args.get("service") or None
+    if service:
+        one_of(service, (APPLIANCE_SERVICE_DUE,), "service")
+
+    appliances, pagination, summary = list_appliances(
+        g.current_user["family_id"], list_params, **cover_filters, service_due=service == APPLIANCE_SERVICE_DUE
+    )
     return jsonify({"appliances": appliances, "pagination": pagination, "summary": summary})
 
 

@@ -7,7 +7,12 @@ import ListEmptyState from '../../components/ui/ListEmptyState';
 import Pagination from '../../components/ui/Pagination';
 import SearchInput from '../../components/ui/SearchInput';
 import StatCards from '../../components/ui/StatCards';
-import { AMC_FILTER_OPTIONS, APPLIANCE_FILTERS, WARRANTY_FILTER_OPTIONS } from '../../constants/appliances';
+import {
+  AMC_FILTER_OPTIONS,
+  APPLIANCE_FILTERS,
+  SERVICE_FILTER_OPTIONS,
+  WARRANTY_FILTER_OPTIONS,
+} from '../../constants/appliances';
 import { EXPIRY_WARNING_DAYS } from '../../constants/expiry';
 import { DEFAULT_PAGE_SIZE } from '../../constants/ui';
 import { useAppliances } from '../../hooks/useAppliances';
@@ -26,9 +31,10 @@ const SUMMARY_CARDS = [
   { key: 'maintenance_overdue', label: 'Overdue maintenance' },
 ];
 
-const COVER_FILTERS = [
+const TABLE_FILTERS = [
   { name: APPLIANCE_FILTERS.warrantyStatus, label: 'Filter by warranty', options: WARRANTY_FILTER_OPTIONS },
   { name: APPLIANCE_FILTERS.amcStatus, label: 'Filter by AMC', options: AMC_FILTER_OPTIONS },
+  { name: APPLIANCE_FILTERS.service, label: 'Filter by service', options: SERVICE_FILTER_OPTIONS },
 ];
 
 const EMPTY_MESSAGES = {
@@ -84,7 +90,7 @@ export default function AppliancesPage() {
             <p className="panel-subtitle">Search by name, brand or serial number.</p>
           </div>
           <div className="table-toolbar">
-            {COVER_FILTERS.map(({ name, label, options }) => (
+            {TABLE_FILTERS.map(({ name, label, options }) => (
               <select
                 key={name}
                 className="form-select toolbar-select"

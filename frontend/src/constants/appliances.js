@@ -27,7 +27,16 @@ export const AMC_FILTER_OPTIONS = toFilterOptions('Any AMC', AMC_STATUS_LABEL);
 export const APPLIANCE_FILTERS = {
   warrantyStatus: 'warranty_status',
   amcStatus: 'amc_status',
+  service: 'service',
 };
+
+// Mirrors APPLIANCE_SERVICE_DUE in backend/config/constants.py: a visit due within the warning window, or overdue.
+export const APPLIANCE_SERVICE_DUE = 'due';
+
+export const SERVICE_FILTER_OPTIONS = [
+  { value: '', label: 'Any service' },
+  { value: APPLIANCE_SERVICE_DUE, label: 'Service due' },
+];
 
 // Mirrors MAINTENANCE_TYPES and the MAINTENANCE_STATUS_* values in backend/config/constants.py.
 export const MAINTENANCE_TYPES = ['Routine service', 'Repair', 'Inspection'];

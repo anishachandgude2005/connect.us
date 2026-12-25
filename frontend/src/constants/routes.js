@@ -32,6 +32,11 @@ export function purchasePath(purchaseId) {
   return `${ROUTES.purchases}?${RECORD_PARAM}=${purchaseId}`;
 }
 
+/** A list page opened with its filters set, e.g. listPath(ROUTES.tasks, { status: 'Overdue' }). */
+export function listPath(route, filters) {
+  return `${route}?${new URLSearchParams(filters)}`;
+}
+
 export function applianceDetailPath(applianceId) {
   return ROUTES.applianceDetail.replace(':applianceId', String(applianceId));
 }

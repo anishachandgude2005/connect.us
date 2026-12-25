@@ -75,7 +75,7 @@ def serialize_purchase(row):
     }
 
 
-def _summary(db, family_id):
+def purchase_summary(db, family_id):
     rows = db.fetch_all(
         "SELECT status, COUNT(*) AS total FROM purchase_requests WHERE family_id = %s GROUP BY status",
         (family_id,),
@@ -107,7 +107,7 @@ def list_purchase_requests(family_id, list_params, *, status=None, priority=None
         rows, pagination = fetch_page(
             db, select_sql=PURCHASE_SELECT, from_sql=from_sql, params=params, list_params=list_params
         )
-        return [serialize_purchase(row) for row in rows], pagination, _summary(db, family_id)
+        return [serialize_purchase(row) for row in rows], pagination, purchase_summary(db, family_id)
     finally:
         db.close()
 

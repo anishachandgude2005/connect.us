@@ -62,7 +62,7 @@ def serialize_document(row):
     }
 
 
-def _summary(db, family_id, window):
+def document_summary(db, family_id, window):
     counts_sql, counts_params = expiry_counts("expiry_date", "expiry", window)
     row = db.fetch_one(
         f"SELECT COUNT(*) AS total, {counts_sql} FROM documents WHERE family_id = %s",
@@ -104,7 +104,7 @@ def list_documents(family_id, list_params, *, category=None, status=None, owner_
         rows, pagination = fetch_page(
             db, select_sql=DOCUMENT_SELECT, from_sql=from_sql, params=params, list_params=list_params
         )
-        return [serialize_document(row) for row in rows], pagination, _summary(db, family_id, window)
+        return [serialize_document(row) for row in rows], pagination, document_summary(db, family_id, window)
     finally:
         db.close()
 
@@ -167,16 +167,20 @@ def _sync_renewal_task(db, family_id, document):
     )
 
 
-def sync_missing_renewal_tasks(db):
-    """Give every document inside its expiry window the renewal task it lacks; returns how many were synced.
+def refresh_renewal_tasks(db):
+    """Bring renewal tasks up to date with the passing days; returns how many documents were synced.
 
-    Saving a document syncs its task, but one saved before it came within EXPIRY_WARNING_DAYS has none yet.
+    Saving a document syncs its task, but time moves on after that: a document saved before it came
+    within EXPIRY_WARNING_DAYS has no task yet, and one that has since expired still has a Medium one.
     """
+    window = expiry_window()
+    renewal_task = "SELECT 1 FROM tasks t WHERE t.document_id = d.id AND t.is_auto_generated = 1"
     rows = db.fetch_all(
         DOCUMENT_SELECT + ", d.family_id" + DOCUMENT_FROM
-        + " WHERE d.expiry_date IS NOT NULL AND d.expiry_date <= %s AND NOT EXISTS ("
-        "SELECT 1 FROM tasks t WHERE t.document_id = d.id AND t.is_auto_generated = 1 AND t.due_date = d.expiry_date)",
-        (expiry_window()["warn_until"],),
+        + " WHERE d.expiry_date IS NOT NULL AND d.expiry_date <= %s AND ("
+        f"NOT EXISTS ({renewal_task} AND t.due_date = d.expiry_date)"
+        f" OR (d.expiry_date < %s AND EXISTS ({renewal_task} AND t.status != %s AND t.priority != %s)))",
+        (window["warn_until"], window["today"], TASK_STATUS_COMPLETED, PRIORITY_HIGH),
     )
     for row in rows:
         _sync_renewal_task(db, row["family_id"], serialize_document(row))

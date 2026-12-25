@@ -26,7 +26,10 @@ function focusOnMount(element) {
 }
 
 const EMPTY_STATE = {
-  '': { title: 'No notifications yet', description: 'Reminders and updates about your tasks and requests show up here.' },
+  '': {
+    title: 'No notifications yet',
+    description: 'Reminders about tasks and family events, and updates on your requests, show up here.',
+  },
   [NOTIFICATION_STATUS.unread]: { title: 'You’re all caught up', description: 'You have no unread notifications.' },
 };
 
