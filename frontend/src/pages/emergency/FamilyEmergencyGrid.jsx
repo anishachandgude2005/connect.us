@@ -1,12 +1,16 @@
+import { UsersIcon } from '../../components/Icons';
+import Card from '../../components/ui/Card';
 import ErrorState from '../../components/ui/ErrorState';
 import FilterPills from '../../components/ui/FilterPills';
 import ListEmptyState from '../../components/ui/ListEmptyState';
 import Pagination from '../../components/ui/Pagination';
+import PanelHeader from '../../components/ui/PanelHeader';
 import SearchInput from '../../components/ui/SearchInput';
 import Skeleton from '../../components/ui/Skeleton';
 import { EMERGENCY_PAGE_SIZE, EMERGENCY_STATUS_FILTER_OPTIONS } from '../../constants/emergency';
 import { useEmergencyProfiles } from '../../hooks/useEmergency';
 import { useListParams } from '../../hooks/useListParams';
+import { classNames } from '../../utils/classNames';
 import EmergencyMemberCard from './EmergencyMemberCard';
 
 const EMPTY_MESSAGES = {
@@ -55,7 +59,7 @@ export default function FamilyEmergencyGrid({ currentUserId }) {
       );
     }
     return (
-      <div className={`cards-grid-3 ${profilesQuery.isPlaceholderData ? 'is-refreshing' : ''}`.trim()}>
+      <div className={classNames('cards-grid-3', profilesQuery.isPlaceholderData && 'is-refreshing')}>
         {profiles.map((member) => (
           <EmergencyMemberCard key={member.user_id} member={member} isCurrentUser={member.user_id === currentUserId} />
         ))}
@@ -64,26 +68,26 @@ export default function FamilyEmergencyGrid({ currentUserId }) {
   }
 
   return (
-    <section className="card table-panel">
-      <div className="table-toolbar">
-        <div>
-          <h3 className="panel-title">Family emergency cards</h3>
-          <p className="panel-subtitle">Everyone in the family can see these. Tap a number to call.</p>
-        </div>
-        <div className="table-toolbar">
-          <FilterPills
-            label="Filter by emergency info"
-            options={EMERGENCY_STATUS_FILTER_OPTIONS}
-            value={filters.status}
-            onChange={(status) => setFilter('status', status)}
-          />
-          <SearchInput
-            value={search}
-            onSearch={setSearch}
-            placeholder="Name, relation or blood group"
-            label="Search emergency cards"
-          />
-        </div>
+    <Card className="table-panel">
+      <PanelHeader
+        icon={UsersIcon}
+        title="Family emergency cards"
+        subtitle="Everyone in the family can see these. Tap a number to call."
+      >
+        <SearchInput
+          value={search}
+          onSearch={setSearch}
+          placeholder="Name, relation or blood group"
+          label="Search emergency cards"
+        />
+      </PanelHeader>
+      <div className="table-toolbar table-toolbar--filters">
+        <FilterPills
+          label="Filter by emergency info"
+          options={EMERGENCY_STATUS_FILTER_OPTIONS}
+          value={filters.status}
+          onChange={(status) => setFilter('status', status)}
+        />
       </div>
 
       {profilesQuery.isError ? (
@@ -103,6 +107,6 @@ export default function FamilyEmergencyGrid({ currentUserId }) {
           />
         </>
       )}
-    </section>
+    </Card>
   );
 }

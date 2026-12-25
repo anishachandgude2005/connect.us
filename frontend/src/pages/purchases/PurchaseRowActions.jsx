@@ -1,3 +1,6 @@
+import { PencilIcon, TrashIcon } from '../../components/Icons';
+import Button from '../../components/ui/Button';
+import IconButton from '../../components/ui/IconButton';
 import { PURCHASE_ACTION, PURCHASE_STATUS } from '../../constants/purchases';
 
 // Admins move a request along its workflow; the API's can_manage decides who may edit or delete it.
@@ -9,11 +12,12 @@ const ADMIN_ACTIONS_BY_STATUS = {
 };
 const MANAGE_ACTIONS = [PURCHASE_ACTION.edit, PURCHASE_ACTION.delete];
 
+// The workflow steps keep their words; editing and deleting are the usual icons.
 const ACTION_BUTTON = {
-  [PURCHASE_ACTION.review]: { label: 'Review', className: 'btn-purple-soft' },
-  [PURCHASE_ACTION.markBought]: { label: 'Mark bought', className: 'btn-success-soft' },
-  [PURCHASE_ACTION.edit]: { label: 'Edit', className: 'btn-secondary' },
-  [PURCHASE_ACTION.delete]: { label: 'Delete', className: 'btn-danger-soft' },
+  [PURCHASE_ACTION.review]: { label: 'Review', buttonProps: { variant: 'soft' } },
+  [PURCHASE_ACTION.markBought]: { label: 'Mark bought', buttonProps: { variant: 'soft', color: 'success' } },
+  [PURCHASE_ACTION.edit]: { label: 'Edit', icon: PencilIcon },
+  [PURCHASE_ACTION.delete]: { label: 'Delete', icon: TrashIcon, color: 'danger' },
 };
 
 /** `context`: { isAdmin, onAction(action, purchase) }. */
@@ -26,17 +30,18 @@ export default function PurchaseRowActions({ purchase, context }) {
 
   return (
     <span className="table-actions">
-      {actions.map((action) => (
-        <button
-          key={action}
-          type="button"
-          className={ACTION_BUTTON[action].className}
-          onClick={() => context.onAction(action, purchase)}
-          aria-label={`${ACTION_BUTTON[action].label} ${purchase.item_name}`}
-        >
-          {ACTION_BUTTON[action].label}
-        </button>
-      ))}
+      {actions.map((action) => {
+        const { label, buttonProps, icon, color } = ACTION_BUTTON[action];
+        const accessibleLabel = `${label} ${purchase.item_name}`;
+        const onClick = () => context.onAction(action, purchase);
+        return icon ? (
+          <IconButton key={action} icon={icon} label={accessibleLabel} color={color} onClick={onClick} />
+        ) : (
+          <Button key={action} size="small" {...buttonProps} onClick={onClick} aria-label={accessibleLabel}>
+            {label}
+          </Button>
+        );
+      })}
     </span>
   );
 }

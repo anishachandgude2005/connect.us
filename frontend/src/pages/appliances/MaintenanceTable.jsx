@@ -1,10 +1,14 @@
 import { useState } from 'react';
+import { ClockIcon, PlusIcon } from '../../components/Icons';
 import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
 import DataTable from '../../components/ui/DataTable';
 import ErrorState from '../../components/ui/ErrorState';
 import FilterPills from '../../components/ui/FilterPills';
+import FilterSelect from '../../components/ui/FilterSelect';
 import ListEmptyState from '../../components/ui/ListEmptyState';
 import Pagination from '../../components/ui/Pagination';
+import PanelHeader from '../../components/ui/PanelHeader';
 import {
   MAINTENANCE_ACTION,
   MAINTENANCE_FILTERS,
@@ -21,6 +25,11 @@ import { MAINTENANCE_COLUMNS } from './maintenanceColumns';
 
 const FORM_ACTIONS = [MAINTENANCE_ACTION.add, MAINTENANCE_ACTION.edit];
 const CONFIRM_ACTIONS = [MAINTENANCE_ACTION.cancel, MAINTENANCE_ACTION.delete];
+
+const TYPE_FILTER_OPTIONS = [
+  { value: '', label: 'All types' },
+  ...MAINTENANCE_TYPES.map((type) => ({ value: type, label: type })),
+];
 
 const EMPTY_MESSAGES = {
   empty: { title: 'No maintenance yet', description: 'Schedule the next service, or log a repair that already happened.' },
@@ -45,14 +54,14 @@ export default function MaintenanceTable({ applianceId, isAdmin }) {
   }
 
   return (
-    <section className="card table-panel">
-      <div className="table-toolbar">
-        <div>
-          <h3 className="panel-title">Maintenance history</h3>
-          <p className="panel-subtitle">Services, repairs and inspections, newest first.</p>
-        </div>
-        {isAdmin && <Button onClick={() => setDialog({ action: MAINTENANCE_ACTION.add, record: null })}>Add maintenance</Button>}
-      </div>
+    <Card className="table-panel">
+      <PanelHeader icon={ClockIcon} title="Maintenance history" subtitle="Services, repairs and inspections, newest first.">
+        {isAdmin && (
+          <Button startIcon={PlusIcon} onClick={() => setDialog({ action: MAINTENANCE_ACTION.add, record: null })}>
+            Add maintenance
+          </Button>
+        )}
+      </PanelHeader>
       <div className="table-toolbar table-toolbar--filters">
         <FilterPills
           label="Filter by status"
@@ -60,19 +69,12 @@ export default function MaintenanceTable({ applianceId, isAdmin }) {
           value={filters[MAINTENANCE_FILTERS.status]}
           onChange={(status) => setFilter(MAINTENANCE_FILTERS.status, status)}
         />
-        <select
-          className="form-select toolbar-select"
-          aria-label="Filter by type"
+        <FilterSelect
+          label="Filter by type"
+          options={TYPE_FILTER_OPTIONS}
           value={filters[MAINTENANCE_FILTERS.maintenanceType]}
-          onChange={(event) => setFilter(MAINTENANCE_FILTERS.maintenanceType, event.target.value)}
-        >
-          <option value="">All types</option>
-          {MAINTENANCE_TYPES.map((type) => (
-            <option key={type} value={type}>
-              {type}
-            </option>
-          ))}
-        </select>
+          onChange={(type) => setFilter(MAINTENANCE_FILTERS.maintenanceType, type)}
+        />
       </div>
 
       {recordsQuery.isError ? (
@@ -118,6 +120,6 @@ export default function MaintenanceTable({ applianceId, isAdmin }) {
       {CONFIRM_ACTIONS.includes(dialog?.action) && (
         <MaintenanceConfirmDialog action={dialog.action} record={dialog.record} onClose={closeDialog} onDone={handleConfirmed} />
       )}
-    </section>
+    </Card>
   );
 }

@@ -1,14 +1,31 @@
+import { classNames } from '../../utils/classNames';
 import { ChevronLeftIcon, ChevronRightIcon } from '../Icons';
 import { PAGE_GAP, getPageItems, getRangeLabel } from '../../utils/pagination';
+import Select from './Select';
 
-export default function Pagination({ pagination, onPageChange, disabled = false }) {
+/** `onPageSizeChange` (with `pageSizeOptions`) adds a rows-per-page choice; lists without it keep a fixed size. */
+export default function Pagination({ pagination, onPageChange, disabled = false, pageSizeOptions, onPageSizeChange }) {
   if (!pagination?.total) return null;
 
-  const { page, total_pages: totalPages } = pagination;
+  const { page, page_size: pageSize, total_pages: totalPages } = pagination;
 
   return (
     <nav className="pagination" aria-label="Pagination">
       <span className="pagination-range">{getRangeLabel(pagination)}</span>
+      {onPageSizeChange && (
+        <label className="pagination-size">
+          Rows per page
+          <Select
+            size="small"
+            fullWidth={false}
+            className="pagination-size-select"
+            options={pageSizeOptions}
+            value={pageSize}
+            onChange={(event) => onPageSizeChange(Number(event.target.value))}
+            disabled={disabled}
+          />
+        </label>
+      )}
       {totalPages > 1 && (
         <div className="pagination-pages">
           <button
@@ -29,7 +46,7 @@ export default function Pagination({ pagination, onPageChange, disabled = false 
               <button
                 key={item}
                 type="button"
-                className={`pagination-button ${item === page ? 'pagination-button--active' : ''}`.trim()}
+                className={classNames('pagination-button', item === page && 'pagination-button--active')}
                 onClick={() => onPageChange(item)}
                 disabled={disabled}
                 aria-current={item === page ? 'page' : undefined}

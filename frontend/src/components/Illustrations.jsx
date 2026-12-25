@@ -117,7 +117,8 @@ export function FamilyCouchIllustration() {
 }
 
 /** A desk calendar with a tick, drawn to sit on the dashboard's purple banner. */
-export function CalendarIllustration({ className = '' }) {
+// The small banner illustrations share a canvas: a floor shadow, light sparkles and a round badge.
+function BannerIllustrationFrame({ className, children }) {
   return (
     <svg viewBox="0 0 180 150" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true">
       <ellipse cx="92" cy="141" rx="60" ry="6" fill="#2A1A4A" opacity="0.28" />
@@ -127,6 +128,38 @@ export function CalendarIllustration({ className = '' }) {
         <path d="M162 16L156 26" />
         <path d="M170 34L160 38" />
       </g>
+      {children}
+    </svg>
+  );
+}
+
+/** A purple disc with a white mark (a 24px icon path) at the given centre. */
+function IllustrationBadge({ cx, cy, children }) {
+  return (
+    <g>
+      <circle cx={cx} cy={cy} r="20" fill="#7654B5" stroke="#FFFFFF" strokeWidth="4" />
+      <g
+        transform={`translate(${cx - 12} ${cy - 12})`}
+        stroke="#FFFFFF"
+        strokeWidth="2.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        fill="none"
+      >
+        {children}
+      </g>
+    </g>
+  );
+}
+
+const BADGE_CHECK = <path d="M6 12.5L10.5 17L18.5 8" />;
+const BADGE_HEART = (
+  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+);
+
+export function CalendarIllustration({ className = '' }) {
+  return (
+    <BannerIllustrationFrame className={className}>
       <g transform="rotate(-6 90 82)">
         <rect x="36" y="32" width="112" height="104" rx="14" fill="#C9B3EA" />
         <rect x="30" y="26" width="112" height="104" rx="14" fill="#FFFFFF" />
@@ -139,9 +172,140 @@ export function CalendarIllustration({ className = '' }) {
             <rect key={`${row}-${column}`} x={42 + column * 24} y={64 + row * 20} width="16" height="12" rx="3" fill="#E8DDF8" />
           ))
         )}
-        <circle cx="126" cy="114" r="20" fill="#7654B5" stroke="#FFFFFF" strokeWidth="4" />
-        <path d="M117 114L123 120L135 107" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+        <IllustrationBadge cx={126} cy={114}>
+          {BADGE_CHECK}
+        </IllustrationBadge>
       </g>
-    </svg>
+    </BannerIllustrationFrame>
+  );
+}
+
+export function TasksIllustration({ className = '' }) {
+  return (
+    <BannerIllustrationFrame className={className}>
+      <g transform="rotate(8 128 96)">
+        <path d="M102 80L130 56L158 80V130H102Z" fill="#E8DDF8" />
+        <path d="M96 84L130 54L164 84" stroke="#9E7FD1" strokeWidth="6" strokeLinecap="round" strokeLinejoin="round" />
+        <rect x="122" y="104" width="16" height="26" rx="3" fill="#9E7FD1" />
+      </g>
+      <g transform="rotate(-6 70 86)">
+        <rect x="30" y="30" width="84" height="108" rx="12" fill="#C9B3EA" />
+        <rect x="24" y="24" width="84" height="108" rx="12" fill="#FFFFFF" />
+        <rect x="46" y="14" width="40" height="18" rx="6" fill="#9E7FD1" />
+        <rect x="56" y="9" width="20" height="10" rx="5" fill="#EDE5FA" stroke="#7654B5" strokeWidth="2" />
+        {[48, 72, 96].map((rowY, index) => (
+          <g key={rowY}>
+            <rect x="36" y={rowY} width="14" height="14" rx="4" fill="#E8DDF8" />
+            {index < 2 && (
+              <path
+                d={`M39.5 ${rowY + 7.5}L42.5 ${rowY + 10.5}L47 ${rowY + 4}`}
+                stroke="#7654B5"
+                strokeWidth="2.2"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            )}
+            <rect x="58" y={rowY + 3} width="38" height="8" rx="4" fill="#E8DDF8" />
+          </g>
+        ))}
+      </g>
+      <IllustrationBadge cx={118} cy={116}>
+        {BADGE_CHECK}
+      </IllustrationBadge>
+    </BannerIllustrationFrame>
+  );
+}
+
+export function DocumentsIllustration({ className = '' }) {
+  return (
+    <BannerIllustrationFrame className={className}>
+      <g transform="rotate(-6 90 86)">
+        <path d="M28 52a10 10 0 0 1 10-10h28l10 10h58a10 10 0 0 1 10 10v64a10 10 0 0 1-10 10H38a10 10 0 0 1-10-10Z" fill="#9E7FD1" />
+        <g transform="rotate(5 88 70)">
+          <rect x="46" y="28" width="80" height="72" rx="8" fill="#FFFFFF" />
+          <rect x="58" y="42" width="40" height="7" rx="3.5" fill="#C9B3EA" />
+          <rect x="58" y="56" width="56" height="6" rx="3" fill="#E8DDF8" />
+          <rect x="58" y="68" width="48" height="6" rx="3" fill="#E8DDF8" />
+        </g>
+        <path d="M28 76a10 10 0 0 1 10-10h106a10 10 0 0 1 10 10v50a10 10 0 0 1-10 10H38a10 10 0 0 1-10-10Z" fill="#C9B3EA" />
+        <rect x="74" y="90" width="34" height="8" rx="4" fill="#EDE5FA" />
+      </g>
+      <IllustrationBadge cx={136} cy={112}>
+        {BADGE_CHECK}
+      </IllustrationBadge>
+    </BannerIllustrationFrame>
+  );
+}
+
+export function AppliancesIllustration({ className = '' }) {
+  return (
+    <BannerIllustrationFrame className={className}>
+      <g transform="rotate(-6 80 84)">
+        <rect x="40" y="30" width="88" height="106" rx="14" fill="#C9B3EA" />
+        <rect x="34" y="24" width="88" height="106" rx="14" fill="#FFFFFF" />
+        <path d="M34 38a14 14 0 0 1 14-14h60a14 14 0 0 1 14 14v8H34Z" fill="#9E7FD1" />
+        <circle cx="50" cy="35" r="4" fill="#EDE5FA" />
+        <circle cx="63" cy="35" r="4" fill="#EDE5FA" />
+        <rect x="88" y="32" width="22" height="6" rx="3" fill="#EDE5FA" />
+        <circle cx="78" cy="88" r="28" fill="#E8DDF8" stroke="#7654B5" strokeWidth="4" />
+        <path d="M58 92c6-5 12-5 20 0s14 5 20 0" stroke="#9E7FD1" strokeWidth="4" strokeLinecap="round" />
+      </g>
+      <IllustrationBadge cx={130} cy={112}>
+        <path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z" />
+      </IllustrationBadge>
+    </BannerIllustrationFrame>
+  );
+}
+
+export function PurchasesIllustration({ className = '' }) {
+  return (
+    <BannerIllustrationFrame className={className}>
+      <g transform="rotate(-6 86 86)">
+        <path d="M46 54h88l-7 78a8 8 0 0 1-8 7H61a8 8 0 0 1-8-7Z" fill="#C9B3EA" />
+        <path d="M40 48h88l-7 78a8 8 0 0 1-8 7H55a8 8 0 0 1-8-7Z" fill="#FFFFFF" />
+        <path d="M40 48h88l-1.4 16H41.4Z" fill="#9E7FD1" />
+        <path d="M64 70V44a20 20 0 0 1 40 0v26" stroke="#7654B5" strokeWidth="5" strokeLinecap="round" />
+        <rect x="62" y="88" width="44" height="7" rx="3.5" fill="#E8DDF8" />
+        <rect x="70" y="102" width="28" height="7" rx="3.5" fill="#E8DDF8" />
+      </g>
+      <IllustrationBadge cx={130} cy={114}>
+        <path d="M12 5v14" />
+        <path d="M5 12h14" />
+      </IllustrationBadge>
+    </BannerIllustrationFrame>
+  );
+}
+
+export function EmergencyIllustration({ className = '' }) {
+  const shield = 'M84 18L132 34V74C132 104 112 124 84 134C56 124 36 104 36 74V34Z';
+  return (
+    <BannerIllustrationFrame className={className}>
+      <g transform="rotate(-6 84 76)">
+        <path d={shield} fill="#C9B3EA" transform="translate(6 6)" />
+        <path d={shield} fill="#FFFFFF" />
+        <path d="M84 32L118 44V74C118 96 104 111 84 119C64 111 50 96 50 74V44Z" fill="#E8DDF8" />
+        <rect x="77" y="52" width="14" height="44" rx="4" fill="#7654B5" />
+        <rect x="62" y="67" width="44" height="14" rx="4" fill="#7654B5" />
+      </g>
+      <IllustrationBadge cx={134} cy={112}>
+        {BADGE_HEART}
+      </IllustrationBadge>
+    </BannerIllustrationFrame>
+  );
+}
+
+export function FamilyIllustration({ className = '' }) {
+  return (
+    <BannerIllustrationFrame className={className}>
+      <circle cx="52" cy="58" r="16" fill="#C9B3EA" />
+      <path d="M26 128c0-26 12-42 26-42s26 16 26 42Z" fill="#C9B3EA" />
+      <circle cx="128" cy="58" r="16" fill="#C9B3EA" />
+      <path d="M102 128c0-26 12-42 26-42s26 16 26 42Z" fill="#C9B3EA" />
+      <circle cx="90" cy="68" r="19" fill="#FFFFFF" stroke="#7654B5" strokeWidth="3" />
+      <path d="M56 136c0-28 15-44 34-44s34 16 34 44Z" fill="#9E7FD1" />
+      <IllustrationBadge cx={138} cy={112}>
+        {BADGE_HEART}
+      </IllustrationBadge>
+    </BannerIllustrationFrame>
   );
 }

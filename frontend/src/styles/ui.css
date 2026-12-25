@@ -11,29 +11,195 @@
   border: 0;
 }
 
-/* Buttons: loading and disabled states for the existing button classes */
-.btn-dark,
-.btn-secondary,
-.btn-danger-soft,
-.btn-dark-full,
-.btn-soft-full {
-  gap: 8px;
+/* Colour pairs named like the Badge variants. Anything inside reads --tone-bg and --tone-text. */
+.tone-purple {
+  --tone-bg: var(--badge-purple-bg);
+  --tone-text: var(--badge-purple-text);
 }
 
-.btn-dark-full,
-.btn-soft-full {
+.tone-info {
+  --tone-bg: var(--badge-info-bg);
+  --tone-text: var(--badge-info-text);
+}
+
+.tone-warning {
+  --tone-bg: var(--badge-warning-bg);
+  --tone-text: var(--badge-warning-text);
+}
+
+.tone-danger {
+  --tone-bg: var(--badge-danger-bg);
+  --tone-text: var(--badge-danger-text);
+}
+
+.tone-success {
+  --tone-bg: var(--badge-success-bg);
+  --tone-text: var(--badge-success-text);
+}
+
+.tone-neutral {
+  --tone-bg: var(--bg-subtle);
+  --tone-text: var(--text-secondary);
+}
+
+.icon-tile {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  background-color: var(--tone-bg);
+  color: var(--tone-text);
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  flex-shrink: 0;
 }
 
-.btn-dark:disabled,
-.btn-secondary:disabled,
-.btn-danger-soft:disabled,
-.btn-soft-full:disabled,
-.text-link:disabled {
+/* A table's leading cell: tile or avatar, then the title and its details. */
+.record-cell {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 200px;
+}
+
+.record-cell-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+
+/*
+ * Buttons (components/ui/Button): a colour sets the custom properties, a variant uses them, a size sets the scale.
+ * Hover shades are mixed from the colour, so a new colour needs only its four properties.
+ */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  border: 1px solid transparent;
+  border-radius: var(--radius-control);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
+}
+
+.btn--primary {
+  --btn-main: var(--purple-dark);
+  --btn-text: var(--purple-dark);
+  --btn-border: var(--purple-primary);
+  --btn-soft: var(--bg-purple-soft);
+}
+
+.btn--neutral {
+  --btn-main: var(--text-primary);
+  --btn-text: var(--text-primary);
+  --btn-border: var(--border-strong);
+  --btn-soft: var(--bg-subtle);
+}
+
+.btn--danger {
+  --btn-main: var(--badge-danger-text);
+  --btn-text: var(--badge-danger-text);
+  --btn-border: var(--badge-danger-text);
+  --btn-soft: var(--badge-danger-bg);
+}
+
+.btn--success {
+  --btn-main: var(--badge-success-text);
+  --btn-text: var(--badge-success-text);
+  --btn-border: var(--badge-success-text);
+  --btn-soft: var(--badge-success-bg);
+}
+
+/* For buttons on the dark purple banners: a white button with purple text. */
+.btn--inverse {
+  --btn-main: var(--bg-surface);
+  --btn-text: var(--purple-dark);
+  --btn-border: var(--bg-surface);
+  --btn-soft: var(--bg-purple-soft);
+}
+
+.btn--small {
+  padding: 6px 11px;
+  gap: 6px;
+  border-radius: var(--radius-control-small);
+  font-size: var(--font-size-control-small);
+}
+
+.btn--medium {
+  padding: 9px 15px;
+  font-size: var(--font-size-control);
+}
+
+.btn--large {
+  padding: 11px 17px;
+  font-size: var(--font-size-control-large);
+}
+
+.btn--contained {
+  background-color: var(--btn-main);
+  color: var(--text-on-primary);
+}
+
+.btn--inverse.btn--contained {
+  color: var(--btn-text);
+}
+
+.btn--contained:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--btn-main) 82%, black);
+}
+
+.btn--inverse.btn--contained:hover:not(:disabled) {
+  background-color: var(--btn-soft);
+}
+
+.btn--outlined {
+  background-color: var(--bg-surface);
+  border-color: var(--btn-border);
+  color: var(--btn-text);
+}
+
+.btn--outlined:hover:not(:disabled) {
+  background-color: var(--btn-soft);
+}
+
+.btn--soft {
+  background-color: var(--btn-soft);
+  color: var(--btn-text);
+}
+
+.btn--soft:hover:not(:disabled) {
+  background-color: color-mix(in srgb, var(--btn-soft) 88%, var(--btn-main));
+}
+
+/* Last among the variants, so it drops the size's padding. */
+.btn--text {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--btn-text);
+}
+
+.btn--text:hover:not(:disabled) {
+  text-decoration: underline;
+}
+
+.btn--full-width {
+  width: 100%;
+}
+
+.btn:disabled {
   opacity: 0.6;
   cursor: not-allowed;
+}
+
+.btn:focus-visible {
+  outline: 2px solid var(--purple-primary);
+  outline-offset: 2px;
 }
 
 .spinner {
@@ -162,8 +328,12 @@
 }
 
 /* Data table */
+/* Positioned so visually hidden headers stay inside the scroll area instead of widening the page.
+   A container, so the table switches to cards by its own width (sidebar or not), not the window's. */
 .data-table-wrap {
+  position: relative;
   overflow-x: auto;
+  container-type: inline-size;
   transition: opacity 0.15s ease;
 }
 
@@ -194,6 +364,18 @@
   border-bottom: 1px solid var(--border-color);
   color: var(--text-primary);
   vertical-align: middle;
+}
+
+.data-table tbody tr {
+  transition: background-color 0.15s ease;
+}
+
+.data-table tbody tr:hover {
+  background-color: var(--bg-purple-tint);
+}
+
+.data-table tbody tr:has(.data-table-empty):hover {
+  background-color: transparent;
 }
 
 .data-table tbody tr:last-child td {
@@ -227,6 +409,11 @@
   font-weight: 600;
 }
 
+/* A person's name beside their avatar stays on one line; the details under it may wrap. */
+.member-cell .member-cell-name {
+  white-space: nowrap;
+}
+
 .member-cell-sub,
 .cell-subtitle {
   font-size: 12px;
@@ -258,6 +445,23 @@
 .pagination-range {
   font-size: 12.5px;
   color: var(--text-secondary);
+}
+
+/* Rows per page sits between the range and the page buttons. */
+.pagination-size {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+.pagination-size-select.form-control--small {
+  padding-top: 5px;
+  padding-bottom: 5px;
+  font-size: 13px;
 }
 
 .pagination-pages {
@@ -295,7 +499,7 @@
 .pagination-button--active:disabled {
   background-color: var(--purple-dark);
   border-color: var(--purple-dark);
-  color: #ffffff;
+  color: var(--text-on-primary);
   opacity: 1;
 }
 
@@ -307,6 +511,81 @@
 /* Panels that hold a toolbar, a table and pagination */
 .table-panel {
   gap: 16px;
+}
+
+.panel-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 16px;
+}
+
+.panel-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.panel-heading-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-tile);
+  background-color: var(--bg-purple-soft);
+  color: var(--purple-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.panel-heading-text {
+  min-width: 0;
+}
+
+.panel-header-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+/* Row actions that show only an icon: edit, delete, view. */
+.icon-btn {
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border-radius: 9px;
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-surface);
+  color: var(--text-secondary);
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.icon-btn:hover {
+  background-color: var(--bg-purple-soft);
+  border-color: var(--border-strong);
+  color: var(--purple-dark);
+}
+
+.icon-btn--danger:hover {
+  background-color: var(--badge-danger-bg);
+  border-color: var(--badge-danger-bg);
+  color: var(--badge-danger-text);
+}
+
+.icon-btn--large {
+  width: 38px;
+  height: 38px;
+}
+
+.icon-btn:focus-visible {
+  outline: 2px solid var(--purple-primary);
+  outline-offset: 2px;
 }
 
 .panel-title {
@@ -398,11 +677,32 @@
   margin-top: 4px;
 }
 
+/* The foot of every form and dialog (components/ui/FormActions). */
 .form-actions {
   display: flex;
   justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 10px;
-  margin-top: 8px;
+  margin-top: 18px;
+}
+
+/* Control modifiers (components/ui/Input, Select, Textarea). */
+.form-control--small {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+.form-control--auto {
+  width: auto;
+}
+
+/* Room on the right of an input for a control inside it, such as Show / Hide. */
+.input-with-adornment {
+  position: relative;
+}
+
+.input-with-adornment .form-input {
+  padding-right: 54px;
 }
 
 .readonly-field {
@@ -470,13 +770,6 @@
   margin-top: 12px;
 }
 
-/* Public CTAs rendered as router links instead of buttons */
-a.public-nav-btn-outline,
-a.public-nav-btn-solid,
-a.btn-white {
-  display: inline-block;
-}
-
 /* Members and profile */
 .module-stats--two {
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -531,6 +824,17 @@ a.btn-white {
   border-top: none;
 }
 
+/* Each detail on its own soft tile, for a record's overview card. */
+.detail-grid--tiles {
+  gap: 12px;
+}
+
+.detail-grid--tiles > * {
+  padding: 14px 16px;
+  border-radius: var(--radius-tile);
+  background-color: var(--bg-subtle);
+}
+
 @media (max-width: 900px) {
   .detail-grid--overview {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -549,23 +853,6 @@ a.btn-white {
   grid-column: 1 / -1;
 }
 
-/* A row's next step that should stand out without competing with the page's main button. */
-.btn-purple-soft {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 7px 12px;
-  border-radius: 8px;
-  background-color: var(--bg-purple-soft);
-  color: var(--purple-dark);
-  font-size: 12.5px;
-  font-weight: 600;
-}
-
-.btn-purple-soft:hover {
-  background-color: var(--border-strong);
-}
-
 /* For values with no colour meaning: cancelled, not recorded. */
 .status-badge--neutral {
   background-color: var(--bg-subtle);
@@ -577,11 +864,9 @@ a.btn-white {
   margin: -8px 0 15px;
 }
 
-.toolbar-select {
-  width: auto;
+/* A select in a list's filter row (components/ui/FilterSelect). */
+.filter-select {
   min-width: 160px;
-  padding-top: 8px;
-  padding-bottom: 8px;
 }
 
 .member-avatar {
@@ -589,13 +874,19 @@ a.btn-white {
   height: 34px;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--purple-primary), var(--purple-dark));
-  color: #ffffff;
+  color: var(--text-on-primary);
   font-size: 12px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
+}
+
+.member-avatar--small {
+  width: 30px;
+  height: 30px;
+  font-size: 11px;
 }
 
 .invite-code-copy {
@@ -647,12 +938,6 @@ a.btn-white {
   gap: 12px;
 }
 
-.card-header-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
 .subsection-title {
   font-size: 14px;
   font-weight: 700;
@@ -688,6 +973,11 @@ a.btn-white {
   border: 1px solid var(--border-color);
   border-radius: 12px;
   background-color: var(--bg-subtle);
+}
+
+.contact-row-text {
+  flex: 1;
+  min-width: 0;
 }
 
 .contact-name {
@@ -750,7 +1040,7 @@ a.btn-white {
 .status-select:focus-visible {
   outline: none;
   border-color: var(--purple-primary);
-  box-shadow: 0 0 0 3px rgba(118, 84, 181, 0.12);
+  box-shadow: var(--focus-ring);
 }
 
 .status-select--warning {
@@ -763,10 +1053,9 @@ a.btn-white {
   color: var(--badge-purple-text);
 }
 
-/* Same colours as .status-badge--success. */
 .status-select--success {
-  background-color: #e6f6ee;
-  color: #1e7a4c;
+  background-color: var(--badge-success-bg);
+  color: var(--badge-success-text);
 }
 
 /* A link inside muted cell text, which would otherwise look like plain text. */
@@ -782,4 +1071,185 @@ a.btn-white {
   justify-content: space-between;
   flex-wrap: wrap;
   gap: 8px;
+}
+
+.single-record-notice-text {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.single-record-notice-icon {
+  flex-shrink: 0;
+}
+
+.single-record-notice-action {
+  font-weight: 600;
+}
+
+.table-panel .alert-box {
+  margin-bottom: 0;
+}
+
+/* Narrow tables: rows become cards instead of a table that scrolls sideways, two to a row while there is
+   room. The first cell is the card's heading; every other cell sits beside its column's label (data-label). */
+@container (max-width: 880px) {
+  .data-table,
+  .data-table tbody,
+  .data-table tr,
+  .data-table td {
+    display: block;
+    width: 100%;
+  }
+  .data-table thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+  }
+  .data-table tbody {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+  }
+  .data-table tbody tr {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-tile);
+    background-color: var(--bg-surface);
+  }
+  .data-table tbody tr:hover {
+    background-color: var(--bg-surface);
+    border-color: var(--border-strong);
+  }
+  .data-table tbody tr:has(.data-table-empty) {
+    grid-column: 1 / -1;
+    padding: 0;
+    border: none;
+  }
+  .data-table td,
+  .data-table tbody tr:last-child td {
+    padding: 0;
+    border-bottom: none;
+  }
+  .data-table td[data-label] {
+    display: grid;
+    grid-template-columns: 92px minmax(0, 1fr);
+    align-items: center;
+    justify-items: start;
+    gap: 2px 10px;
+  }
+  /* A cell made of several parts (a badge, then a date under it) keeps them all beside the label. */
+  .data-table td[data-label] > * {
+    grid-column: 2;
+  }
+  .data-table td[data-label]::before {
+    content: attr(data-label);
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+  }
+  .data-table tbody td:first-child {
+    display: block;
+    padding-bottom: 2px;
+  }
+  .data-table tbody td:first-child::before {
+    content: none;
+  }
+  .data-table .cell-actions,
+  .data-table .cell-number {
+    text-align: left;
+  }
+  /* Pinned to the card's foot, so cards side by side line their actions up. */
+  .data-table .cell-actions {
+    margin-top: auto;
+    padding-top: 10px;
+    border-top: 1px solid var(--border-color);
+  }
+  .data-table .cell-actions:empty {
+    display: none;
+  }
+  .cell-subtitle--truncate {
+    max-width: 100%;
+  }
+  /* Held to the card's width, so a long subtitle ends in an ellipsis instead of running under the card's edge. */
+  .record-cell {
+    min-width: 0;
+    max-width: 100%;
+  }
+}
+
+@container (min-width: 600px) and (max-width: 880px) {
+  .data-table tbody {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 760px) {
+  .panel-header-controls,
+  .panel-header-controls .search-field {
+    width: 100%;
+  }
+
+  /* Filters: the pills scroll sideways in one line; the dropdowns share the width two by two. */
+  /* No wrapping: a wrapping column sizes itself to its widest child instead of the panel. */
+  .table-toolbar--filters {
+    flex-direction: column;
+    flex-wrap: nowrap;
+    align-items: stretch;
+  }
+  .table-toolbar--filters .filter-pills {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    padding: 2px;
+    margin: -2px;
+  }
+  .table-toolbar--filters .filter-pill {
+    flex-shrink: 0;
+  }
+  .table-toolbar--filters .table-toolbar {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+  .table-toolbar--filters .table-toolbar > :last-child:nth-child(odd) {
+    grid-column: 1 / -1;
+  }
+  .filter-select {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .pagination-size {
+    margin-left: 0;
+  }
+}
+
+/* Required fields: an asterisk after the label, explained once at the top of the form. */
+.required-mark {
+  margin-left: 2px;
+  font-weight: 700;
+  color: var(--badge-danger-text);
+}
+
+.form-required-note {
+  margin: 0 0 14px;
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+/* A person's card heading: avatar beside the name and relation. */
+.item-card-person {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }

@@ -1,13 +1,19 @@
 import { useState } from 'react';
 import '../../styles/Modules.css';
+import { AlertCircleIcon, CircleCheckIcon, ClockIcon, FileTextIcon, PlusIcon } from '../../components/Icons';
+import { DocumentsIllustration } from '../../components/Illustrations';
 import OwnerSelect from '../../components/OwnerSelect';
 import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import DataTable from '../../components/ui/DataTable';
 import ErrorState from '../../components/ui/ErrorState';
 import FilterPills from '../../components/ui/FilterPills';
+import FilterSelect from '../../components/ui/FilterSelect';
 import ListEmptyState from '../../components/ui/ListEmptyState';
+import ModuleBanner from '../../components/ui/ModuleBanner';
 import Pagination from '../../components/ui/Pagination';
+import PanelHeader from '../../components/ui/PanelHeader';
 import SearchInput from '../../components/ui/SearchInput';
 import SingleRecordNotice from '../../components/ui/SingleRecordNotice';
 import StatCards from '../../components/ui/StatCards';
@@ -16,19 +22,40 @@ import {
   DOCUMENT_FILTERS,
   EXPIRY_STATUS_FILTER_OPTIONS,
 } from '../../constants/documents';
-import { EXPIRY_STATUS, EXPIRY_WARNING_DAYS } from '../../constants/expiry';
+import { EXPIRY_STATUS, EXPIRY_STATUS_BADGE_VARIANT, EXPIRY_WARNING_DAYS } from '../../constants/expiry';
 import { DEFAULT_PAGE_SIZE } from '../../constants/ui';
 import { useDeleteDocument, useDocuments } from '../../hooks/useDocuments';
 import { useListParams } from '../../hooks/useListParams';
 import DocumentFormModal from './DocumentFormModal';
 import { DOCUMENT_COLUMNS } from './documentColumns';
 
-// The summary counts the whole family and ignores the table's search and filters.
+// The summary counts the whole family and ignores the table's search and filters. Each card's tone
+// matches its status badge in the table.
 const SUMMARY_CARDS = [
-  { key: 'total', label: 'All documents' },
-  { key: EXPIRY_STATUS.valid, label: 'Valid' },
-  { key: EXPIRY_STATUS.expiringSoon, label: `Expiring within ${EXPIRY_WARNING_DAYS} days` },
-  { key: EXPIRY_STATUS.expired, label: 'Expired' },
+  { key: 'total', label: 'All documents', icon: FileTextIcon },
+  {
+    key: EXPIRY_STATUS.valid,
+    label: 'Valid',
+    icon: CircleCheckIcon,
+    tone: EXPIRY_STATUS_BADGE_VARIANT[EXPIRY_STATUS.valid],
+  },
+  {
+    key: EXPIRY_STATUS.expiringSoon,
+    label: `Expiring within ${EXPIRY_WARNING_DAYS} days`,
+    icon: ClockIcon,
+    tone: EXPIRY_STATUS_BADGE_VARIANT[EXPIRY_STATUS.expiringSoon],
+  },
+  {
+    key: EXPIRY_STATUS.expired,
+    label: 'Expired',
+    icon: AlertCircleIcon,
+    tone: EXPIRY_STATUS_BADGE_VARIANT[EXPIRY_STATUS.expired],
+  },
+];
+
+const CATEGORY_FILTER_OPTIONS = [
+  { value: '', label: 'All categories' },
+  ...DOCUMENT_CATEGORIES.map((category) => ({ value: category, label: category })),
 ];
 
 const EMPTY_MESSAGES = {
@@ -68,29 +95,25 @@ export default function DocumentsPage() {
 
   return (
     <div className="module-page">
-      <section className="module-banner">
-        <div>
-          <div className="module-banner-eyebrow">DOCUMENT VAULT</div>
-          <h2 className="module-banner-title">Family documents</h2>
-          <p className="module-banner-sub">
-            Where each important paper is kept, who it belongs to and when it expires, so nothing lapses unnoticed.
-          </p>
-        </div>
-        <div className="module-banner-actions">
-          <Button onClick={() => setFormTarget({ document: null })}>Add document</Button>
-        </div>
-      </section>
+      <ModuleBanner
+        icon={FileTextIcon}
+        eyebrow="DOCUMENT VAULT"
+        title="Family documents"
+        description="Where each important paper is kept, who it belongs to and when it expires, so nothing lapses unnoticed."
+        actions={
+          <Button startIcon={PlusIcon} onClick={() => setFormTarget({ document: null })}>
+            Add document
+          </Button>
+        }
+        illustration={DocumentsIllustration}
+      />
 
       <StatCards cards={SUMMARY_CARDS} values={documentsQuery.data?.summary} isLoading={documentsQuery.isPending} />
 
-      <section className="card table-panel">
-        <div className="table-toolbar">
-          <div>
-            <h3 className="panel-title">Documents</h3>
-            <p className="panel-subtitle">Soonest expiry first. Search by title or notes.</p>
-          </div>
+      <Card className="table-panel">
+        <PanelHeader icon={FileTextIcon} title="Documents" subtitle="Soonest expiry first. Search by title or notes.">
           <SearchInput value={search} onSearch={setSearch} placeholder="Search documents" label="Search documents" />
-        </div>
+        </PanelHeader>
         <div className="table-toolbar table-toolbar--filters">
           <FilterPills
             label="Filter by expiry"
@@ -99,21 +122,16 @@ export default function DocumentsPage() {
             onChange={(status) => setFilter(DOCUMENT_FILTERS.expiryStatus, status)}
           />
           <div className="table-toolbar">
-            <select
-              className="form-select toolbar-select"
-              aria-label="Filter by category"
+            <FilterSelect
+              label="Filter by category"
+              options={CATEGORY_FILTER_OPTIONS}
               value={filters[DOCUMENT_FILTERS.category]}
-              onChange={(event) => setFilter(DOCUMENT_FILTERS.category, event.target.value)}
-            >
-              <option value="">All categories</option>
-              {DOCUMENT_CATEGORIES.map((category) => (
-                <option key={category} value={category}>
-                  {category}
-                </option>
-              ))}
-            </select>
+              onChange={(category) => setFilter(DOCUMENT_FILTERS.category, category)}
+            />
             <OwnerSelect
-              className="form-select toolbar-select"
+              size="small"
+              fullWidth={false}
+              className="filter-select"
               aria-label="Filter by owner"
               value={filters[DOCUMENT_FILTERS.ownerId]}
               onChange={(event) => setFilter(DOCUMENT_FILTERS.ownerId, event.target.value)}
@@ -159,7 +177,7 @@ export default function DocumentsPage() {
             />
           </>
         )}
-      </section>
+      </Card>
 
       {formTarget && <DocumentFormModal document={formTarget.document} onClose={() => setFormTarget(null)} />}
       {deletingDocument && (

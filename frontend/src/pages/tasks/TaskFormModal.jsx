@@ -1,11 +1,16 @@
 import { useState } from 'react';
 import OwnerSelect from '../../components/OwnerSelect';
 import Alert from '../../components/ui/Alert';
-import Button from '../../components/ui/Button';
+import FormActions from '../../components/ui/FormActions';
+import Input from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
+import RequiredMark from '../../components/ui/RequiredMark';
+import Select from '../../components/ui/Select';
+import Textarea from '../../components/ui/Textarea';
 import { PRIORITIES } from '../../constants/priority';
 import { TASK_TITLE_MAX_LENGTH } from '../../constants/tasks';
 import { NOTES_MAX_LENGTH } from '../../constants/ui';
+import { useFormFields } from '../../hooks/useFormFields';
 import { useCreateTask, useUpdateTask } from '../../hooks/useTasks';
 import { toTaskForm, toTaskPayload, validateTaskForm } from '../../utils/tasks';
 
@@ -22,15 +27,8 @@ export default function TaskFormModal({ task, isAdmin, userId, onClose }) {
   const createTask = useCreateTask();
   const updateTask = useUpdateTask();
   const saveTask = task ? updateTask : createTask;
-  const [form, setForm] = useState(() => toTaskForm(task));
   const [formError, setFormError] = useState('');
-
-  function updateField(field) {
-    return (event) => {
-      setFormError('');
-      setForm((current) => ({ ...current, [field]: event.target.value }));
-    };
-  }
+  const { form, updateField } = useFormFields(() => toTaskForm(task), () => setFormError(''));
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -48,85 +46,65 @@ export default function TaskFormModal({ task, isAdmin, userId, onClose }) {
     <Modal title={task ? 'Edit task' : 'New task'} onClose={onClose} busy={saveTask.isPending}>
       <form onSubmit={handleSubmit} noValidate>
         <fieldset className="setup-fieldset" disabled={saveTask.isPending}>
-          <div className="form-group">
-            <label className="form-label" htmlFor="task-title">
-              Task
-            </label>
-            <input
-              id="task-title"
-              type="text"
-              className="form-input"
-              placeholder="e.g. Pay the electricity bill"
-              maxLength={TASK_TITLE_MAX_LENGTH}
-              value={form.title}
-              onChange={updateField('title')}
-            />
-          </div>
-          <div className="form-group">
-            <label className="form-label" htmlFor="task-description">
-              Details <span className="muted-text">(optional)</span>
-            </label>
-            <textarea
-              id="task-description"
-              rows={3}
-              className="form-textarea"
-              maxLength={NOTES_MAX_LENGTH}
-              value={form.description}
-              onChange={updateField('description')}
-            />
-          </div>
+          <p className="form-required-note">
+            Fields marked <RequiredMark /> are required.
+          </p>
+          <Input
+            id="task-title"
+            label="Task"
+            required
+            type="text"
+            placeholder="e.g. Pay the electricity bill"
+            maxLength={TASK_TITLE_MAX_LENGTH}
+            value={form.title}
+            onChange={updateField('title')}
+          />
+          <Textarea
+            id="task-description"
+            label="Details"
+            optional
+            placeholder="Anything that helps get it done"
+            maxLength={NOTES_MAX_LENGTH}
+            value={form.description}
+            onChange={updateField('description')}
+          />
           {isAdmin && (
-            <div className="form-group">
-              <label className="form-label" htmlFor="task-assignee">
-                Assigned to
-              </label>
-              <OwnerSelect
-                id="task-assignee"
-                value={form.assigned_to}
-                onChange={updateField('assigned_to')}
-                emptyLabel="Choose a person"
-              />
-            </div>
+            <OwnerSelect
+              id="task-assignee"
+              label="Assigned to"
+              required
+              value={form.assigned_to}
+              onChange={updateField('assigned_to')}
+              emptyLabel="Choose a person"
+            />
           )}
           <div className="form-grid-2">
-            <div className="form-group">
-              <label className="form-label" htmlFor="task-priority">
-                Priority
-              </label>
-              <select id="task-priority" className="form-select" value={form.priority} onChange={updateField('priority')}>
-                {PRIORITIES.map((priority) => (
-                  <option key={priority} value={priority}>
-                    {priority}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="task-due-date">
-                Due date <span className="muted-text">(optional)</span>
-              </label>
-              <input
-                id="task-due-date"
-                type="date"
-                className="form-input"
-                value={form.due_date}
-                onChange={updateField('due_date')}
-              />
-            </div>
+            <Select
+              id="task-priority"
+              label="Priority"
+              options={PRIORITIES}
+              value={form.priority}
+              onChange={updateField('priority')}
+            />
+            <Input
+              id="task-due-date"
+              label="Due date"
+              optional
+              type="date"
+              value={form.due_date}
+              onChange={updateField('due_date')}
+            />
           </div>
           {!isAdmin && <p className="field-hint field-hint--section">{assigneeHint(task, userId)}</p>}
         </fieldset>
 
         <Alert>{formError || saveTask.error?.message}</Alert>
 
-        <div className="modal-footer">
-          <Button variant="secondary" onClick={onClose} disabled={saveTask.isPending}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={saveTask.isPending}>
-            {task ? 'Save changes' : 'Add task'}
-          </Button>
-        </div>
+        <FormActions
+          onCancel={onClose}
+          submitLabel={task ? 'Save changes' : 'Add task'}
+          loading={saveTask.isPending}
+        />
       </form>
     </Modal>
   );

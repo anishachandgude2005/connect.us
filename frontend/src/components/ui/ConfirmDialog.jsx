@@ -1,5 +1,5 @@
 import Alert from './Alert';
-import Button from './Button';
+import FormActions from './FormActions';
 import Modal from './Modal';
 
 export default function ConfirmDialog({
@@ -8,8 +8,8 @@ export default function ConfirmDialog({
   confirmLabel = 'Confirm',
   // Override when the action itself is a cancellation, so the two buttons don't both say "Cancel".
   cancelLabel = 'Cancel',
-  // A Button variant; confirmations that destroy nothing use 'dark'.
-  confirmVariant = 'danger',
+  // A Button color; confirmations that destroy nothing use 'primary'.
+  confirmColor = 'danger',
   onConfirm,
   onCancel,
   loading = false,
@@ -19,14 +19,14 @@ export default function ConfirmDialog({
     <Modal title={title} onClose={onCancel} busy={loading}>
       <p className="confirm-message">{message}</p>
       <Alert>{error}</Alert>
-      <div className="modal-footer">
-        <Button variant="secondary" onClick={onCancel} disabled={loading}>
-          {cancelLabel}
-        </Button>
-        <Button variant={confirmVariant} onClick={onConfirm} loading={loading}>
-          {confirmLabel}
-        </Button>
-      </div>
+      <FormActions
+        submitLabel={confirmLabel}
+        submitColor={confirmColor}
+        onSubmit={onConfirm}
+        onCancel={onCancel}
+        cancelLabel={cancelLabel}
+        loading={loading}
+      />
     </Modal>
   );
 }

@@ -4,14 +4,16 @@ import AuthShell from '../../components/layout/AuthShell';
 import { FamilyCouchIllustration } from '../../components/Illustrations';
 import Alert from '../../components/ui/Alert';
 import Button from '../../components/ui/Button';
+import Checkbox from '../../components/ui/Checkbox';
+import Input from '../../components/ui/Input';
+import PasswordInput from '../../components/ui/PasswordInput';
 import { ROUTES } from '../../constants/routes';
 import { useLogin } from '../../hooks/useAuth';
+import { useFormFields } from '../../hooks/useFormFields';
 
 export default function LoginPage() {
   const login = useLogin();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [remember, setRemember] = useState(true);
+  const { form, updateField } = useFormFields({ email: '', password: '', remember: true });
   const [showPassword, setShowPassword] = useState(false);
   const [formError, setFormError] = useState('');
   const [showForgotHint, setShowForgotHint] = useState(false);
@@ -19,12 +21,12 @@ export default function LoginPage() {
   function handleSubmit(event) {
     event.preventDefault();
     setFormError('');
-    if (!email.trim() || !password) {
+    if (!form.email.trim() || !form.password) {
       login.reset();
       setFormError('Please enter your email address and password.');
       return;
     }
-    login.mutate({ email: email.trim(), password, remember });
+    login.mutate({ email: form.email.trim(), password: form.password, remember: form.remember });
   }
 
   return (
@@ -32,9 +34,9 @@ export default function LoginPage() {
       actions={
         <>
           <span className="muted-text">New to Connect.us?</span>
-          <Link to={ROUTES.signup} className="text-link">
+          <Button as={Link} to={ROUTES.signup} variant="text">
             Sign up
-          </Link>
+          </Button>
         </>
       }
     >
@@ -63,61 +65,44 @@ export default function LoginPage() {
           )}
 
           <form onSubmit={handleSubmit} noValidate>
-            <div className="form-group">
-              <label className="form-label" htmlFor="login-email">
-                Email address
-              </label>
-              <input
-                id="login-email"
-                type="email"
-                autoComplete="email"
-                className="form-input"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </div>
+            <Input
+              id="login-email"
+              label="Email address"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={form.email}
+              onChange={updateField('email')}
+            />
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="login-password">
-                Password
-              </label>
-              <div className="password-wrap">
-                <input
-                  id="login-password"
-                  type={showPassword ? 'text' : 'password'}
-                  autoComplete="current-password"
-                  className="form-input"
-                  placeholder="Enter your password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                />
-                <button type="button" className="password-toggle" onClick={() => setShowPassword((shown) => !shown)}>
-                  {showPassword ? 'Hide' : 'Show'}
-                </button>
-              </div>
-            </div>
+            <PasswordInput
+              shown={showPassword}
+              onToggleShown={() => setShowPassword((shown) => !shown)}
+              id="login-password"
+              label="Password"
+              autoComplete="current-password"
+              placeholder="Enter your password"
+              value={form.password}
+              onChange={updateField('password')}
+            />
 
             <div className="auth-row">
-              <label className="checkbox-label">
-                <input type="checkbox" checked={remember} onChange={(event) => setRemember(event.target.checked)} />
-                Remember me
-              </label>
-              <button type="button" className="text-link" onClick={() => setShowForgotHint(true)}>
+              <Checkbox label="Remember me" checked={form.remember} onChange={updateField('remember')} />
+              <Button variant="text" onClick={() => setShowForgotHint(true)}>
                 Forgot password?
-              </button>
+              </Button>
             </div>
 
-            <Button type="submit" variant="darkFull" loading={login.isPending}>
+            <Button type="submit" size="large" fullWidth loading={login.isPending}>
               {login.isPending ? 'Logging in…' : 'Log in'}
             </Button>
           </form>
 
           <p className="auth-footer-switch">
             Don&apos;t have an account?{' '}
-            <Link to={ROUTES.signup} className="text-link">
+            <Button as={Link} to={ROUTES.signup} variant="text">
               Sign up
-            </Link>
+            </Button>
           </p>
         </section>
       </main>

@@ -1,5 +1,6 @@
 const DISPLAY_DATE_FORMAT = { day: 'numeric', month: 'short', year: 'numeric' };
 const LONG_DATE_FORMAT = { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' };
+const SHORT_WEEKDAY_FORMAT = { weekday: 'short' };
 const MONTH_FORMAT = { month: 'long', year: 'numeric' };
 const TIME_FORMAT = { hour: 'numeric', minute: '2-digit' };
 const MILLISECONDS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -42,6 +43,13 @@ export function daysFromToday(value) {
 export function formatLongDate(value, fallback = '—') {
   const date = parseDateOnly(value);
   return date ? date.toLocaleDateString('en-IN', LONG_DATE_FORMAT) : fallback;
+}
+
+/** 'Fri, 25 Dec 2026'. Built from two parts because en-IN puts a comma after the month when it formats both at once. */
+export function formatWeekdayDate(value, fallback = '—') {
+  const date = parseDateOnly(value);
+  if (!date) return fallback;
+  return `${date.toLocaleDateString('en-IN', SHORT_WEEKDAY_FORMAT)}, ${date.toLocaleDateString('en-IN', DISPLAY_DATE_FORMAT)}`;
 }
 
 /** 'December 2026' for any date in that month. */

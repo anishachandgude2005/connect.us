@@ -1,8 +1,9 @@
+import Avatar from '../../components/ui/Avatar';
 import Badge from '../../components/ui/Badge';
 import OptionalText from '../../components/ui/OptionalText';
+import RecordCell from '../../components/ui/RecordCell';
 import { ROLE_BADGE_VARIANT } from '../../constants/roles';
 import { formatDate } from '../../utils/date';
-import { getInitials } from '../../utils/format';
 import MemberRowActions from './MemberRowActions';
 
 /** `context`: { currentUserId, isAdmin, onEdit(member), onRemove(member) }. */
@@ -11,15 +12,10 @@ export const MEMBER_COLUMNS = [
     key: 'member',
     header: 'Member',
     render: (member) => (
-      <div className="member-cell">
-        <span className="member-avatar" aria-hidden="true">
-          {getInitials(member.full_name)}
-        </span>
-        <div>
-          <div className="member-cell-name">{member.full_name}</div>
-          <div className="member-cell-sub">{member.email}</div>
-        </div>
-      </div>
+      <RecordCell media={<Avatar name={member.full_name} />}>
+        <div className="member-cell-name">{member.full_name}</div>
+        <div className="member-cell-sub">{member.email}</div>
+      </RecordCell>
     ),
   },
   {

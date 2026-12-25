@@ -1,8 +1,11 @@
 import { useState } from 'react';
 import Alert from '../../components/ui/Alert';
-import Button from '../../components/ui/Button';
+import FormActions from '../../components/ui/FormActions';
 import Modal from '../../components/ui/Modal';
+import Select from '../../components/ui/Select';
+import Textarea from '../../components/ui/Textarea';
 import { BLOOD_GROUPS, MEDICAL_NOTES_MAX_LENGTH } from '../../constants/emergency';
+import { useFormFields } from '../../hooks/useFormFields';
 import { useSaveMyEmergencyProfile } from '../../hooks/useEmergency';
 
 const NOTE_FIELDS = [
@@ -13,7 +16,7 @@ const NOTE_FIELDS = [
 
 export default function MedicalInfoModal({ profile, onClose }) {
   const saveProfile = useSaveMyEmergencyProfile();
-  const [form, setForm] = useState({
+  const { form, setForm, updateField } = useFormFields({
     blood_group: profile.blood_group,
     allergies: profile.allergies,
     medications: profile.medications,
@@ -21,14 +24,10 @@ export default function MedicalInfoModal({ profile, onClose }) {
   });
   const [formError, setFormError] = useState('');
 
-  function updateField(field) {
-    return (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
-  }
-
   // The only form-level error is the missing blood group, so choosing one resolves it.
   function handleBloodGroupChange(event) {
     setFormError('');
-    updateField('blood_group')(event);
+    setForm((current) => ({ ...current, blood_group: event.target.value }));
   }
 
   function handleSubmit(event) {
@@ -54,54 +53,39 @@ export default function MedicalInfoModal({ profile, onClose }) {
     <Modal title="My medical information" onClose={onClose} busy={saveProfile.isPending}>
       <form onSubmit={handleSubmit} noValidate>
         <fieldset className="setup-fieldset" disabled={saveProfile.isPending}>
-          <div className="form-group">
-            <label className="form-label" htmlFor="emergency-blood-group">
-              Blood group
-            </label>
-            <select
-              id="emergency-blood-group"
-              className="form-select"
-              value={form.blood_group}
-              onChange={handleBloodGroupChange}
-            >
-              <option value="" disabled>
-                Select blood group
+          <Select
+            id="emergency-blood-group"
+            label="Blood group"
+            value={form.blood_group}
+            onChange={handleBloodGroupChange}
+          >
+            <option value="" disabled>
+              Select blood group
+            </option>
+            {BLOOD_GROUPS.map((group) => (
+              <option key={group} value={group}>
+                {group}
               </option>
-              {BLOOD_GROUPS.map((group) => (
-                <option key={group} value={group}>
-                  {group}
-                </option>
-              ))}
-            </select>
-          </div>
+            ))}
+          </Select>
           {NOTE_FIELDS.map(({ field, label, placeholder }) => (
-            <div key={field} className="form-group">
-              <label className="form-label" htmlFor={`emergency-${field}`}>
-                {label} <span className="muted-text">(optional)</span>
-              </label>
-              <textarea
-                id={`emergency-${field}`}
-                rows={2}
-                className="form-textarea"
-                placeholder={placeholder}
-                maxLength={MEDICAL_NOTES_MAX_LENGTH}
-                value={form[field]}
-                onChange={updateField(field)}
-              />
-            </div>
+            <Textarea
+              key={field}
+              id={`emergency-${field}`}
+              label={label}
+              optional
+              rows={2}
+              placeholder={placeholder}
+              maxLength={MEDICAL_NOTES_MAX_LENGTH}
+              value={form[field]}
+              onChange={updateField(field)}
+            />
           ))}
         </fieldset>
 
         <Alert>{formError || saveProfile.error?.message}</Alert>
 
-        <div className="modal-footer">
-          <Button variant="secondary" onClick={onClose} disabled={saveProfile.isPending}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={saveProfile.isPending}>
-            Save
-          </Button>
-        </div>
+        <FormActions onCancel={onClose} submitLabel="Save" loading={saveProfile.isPending} />
       </form>
     </Modal>
   );

@@ -76,9 +76,9 @@ export default function VerifyEmailPage() {
       className="verify-email-page"
       showFooter={false}
       actions={
-        <button type="button" className="text-link" onClick={endSession}>
+        <Button variant="text" onClick={endSession}>
           Log out
-        </button>
+        </Button>
       }
     >
       <main className="center-page-wrap verify-email-wrap">
@@ -91,9 +91,9 @@ export default function VerifyEmailPage() {
             <strong>{user?.email}</strong>
           </p>
 
-          <Link to={ROUTES.changeEmail} className="text-link verify-email-change">
+          <Button as={Link} to={ROUTES.changeEmail} variant="text" className="verify-email-change">
             Wrong email? Change it
-          </Link>
+          </Button>
 
           {devCode && (
             <Alert variant="info">
@@ -127,7 +127,7 @@ export default function VerifyEmailPage() {
               ))}
             </div>
 
-            <Button type="submit" variant="darkFull" loading={verify.isPending}>
+            <Button type="submit" size="large" fullWidth loading={verify.isPending}>
               {verify.isPending ? 'Verifying…' : 'Verify'}
             </Button>
           </form>
@@ -135,7 +135,7 @@ export default function VerifyEmailPage() {
           <p className="auth-footer-switch">
             Didn&apos;t get a code?{' '}
             <Button
-              variant="link"
+              variant="text"
               onClick={handleResend}
               loading={resend.isPending}
               disabled={cooldown.secondsLeft > 0}

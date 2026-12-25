@@ -1,4 +1,8 @@
+import { ShoppingBagIcon } from '../../components/Icons';
+import Avatar from '../../components/ui/Avatar';
 import Badge from '../../components/ui/Badge';
+import IconTile from '../../components/ui/IconTile';
+import RecordCell from '../../components/ui/RecordCell';
 import { PRIORITY_BADGE_VARIANT } from '../../constants/priority';
 import { PURCHASE_STATUS_BADGE_VARIANT } from '../../constants/purchases';
 import { formatTimestamp } from '../../utils/date';
@@ -12,24 +16,29 @@ export const PURCHASE_COLUMNS = [
     key: 'item',
     header: 'Item',
     render: (purchase) => (
-      <>
+      <RecordCell
+        media={<IconTile icon={ShoppingBagIcon} tone={PURCHASE_STATUS_BADGE_VARIANT[purchase.status]} />}
+      >
         <ProductName purchase={purchase} className="cell-title" />
         {purchase.notes && (
           <div className="cell-subtitle cell-subtitle--truncate" title={purchase.notes}>
             {purchase.notes}
           </div>
         )}
-      </>
+      </RecordCell>
     ),
   },
   {
     key: 'requested',
     header: 'Requested by',
     render: (purchase) => (
-      <>
-        <div>{purchase.requested_by_name}</div>
-        <div className="cell-subtitle">{formatTimestamp(purchase.created_at)}</div>
-      </>
+      <div className="member-cell">
+        <Avatar name={purchase.requested_by_name} size="small" />
+        <div>
+          <div className="member-cell-name">{purchase.requested_by_name}</div>
+          <div className="cell-subtitle">{formatTimestamp(purchase.created_at)}</div>
+        </div>
+      </div>
     ),
   },
   {

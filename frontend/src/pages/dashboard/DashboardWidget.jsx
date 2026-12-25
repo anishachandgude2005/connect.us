@@ -1,15 +1,17 @@
 import { useId } from 'react';
 import { Link } from 'react-router';
 import { ArrowRightIcon, ChevronDownIcon } from '../../components/Icons';
+import Card from '../../components/ui/Card';
 import EmptyState from '../../components/ui/EmptyState';
 import ErrorState from '../../components/ui/ErrorState';
 import Skeleton from '../../components/ui/Skeleton';
+import { classNames } from '../../utils/classNames';
 
 const SKELETON_ROWS = 4;
 
 const WIDGET_VARIANT_CLASS = {
-  primary: 'card dashboard-widget',
-  secondary: 'card dashboard-widget dashboard-widget--secondary',
+  primary: 'dashboard-widget',
+  secondary: 'dashboard-widget dashboard-widget--secondary',
 };
 
 function WidgetSkeleton() {
@@ -43,7 +45,7 @@ function WidgetAction({ action }) {
   return (
     <button type="button" className="card-action-btn" onClick={action.onClick} aria-expanded={action.expanded}>
       <span>{action.label}</span>
-      <ChevronDownIcon className={`card-action-chevron ${action.expanded ? 'card-action-chevron--up' : ''}`.trim()} size={13} />
+      <ChevronDownIcon className={classNames('card-action-chevron', action.expanded && 'card-action-chevron--up')} size={13} />
     </button>
   );
 }
@@ -89,7 +91,7 @@ export default function DashboardWidget({
   }
 
   return (
-    <section className={WIDGET_VARIANT_CLASS[variant]} aria-labelledby={titleId} aria-busy={query.isPending}>
+    <Card className={WIDGET_VARIANT_CLASS[variant]} aria-labelledby={titleId} aria-busy={query.isPending}>
       <div className="card-header">
         <div className="card-heading">
           {Icon && (
@@ -107,6 +109,6 @@ export default function DashboardWidget({
         {action && <WidgetAction action={action} />}
       </div>
       {renderBody()}
-    </section>
+    </Card>
   );
 }

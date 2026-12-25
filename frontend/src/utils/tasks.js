@@ -1,6 +1,7 @@
 import { PRIORITY_DEFAULT } from '../constants/priority';
-import { TASK_STATUS } from '../constants/tasks';
+import { TASK_FILTERS, TASK_LAYOUT_PARAMS, TASK_SORT_QUERY, TASK_STATUS } from '../constants/tasks';
 import { toFormText } from './format';
+import { readPageSize } from './pagination';
 
 /** Form fields hold strings, so empty API values become ''; a new task starts blank. */
 export function toTaskForm(task) {
@@ -40,4 +41,20 @@ export function withTaskStatus(task, status) {
     is_overdue: isOpen && task.days_until_due !== null && task.days_until_due < 0,
     completed_at: isOpen ? null : task.completed_at ?? new Date().toISOString(),
   };
+}
+
+/** Who added the task, for the line under the assignee; '' when the API doesn't say. */
+export function addedByText(task) {
+  if (task.is_auto_generated) return 'Added automatically';
+  return task.created_by_name ? `Added by ${task.created_by_name}` : '';
+}
+
+/** The list's URL params as the API reads them: the sort choice becomes sort and order, and an unknown page size the default. */
+export function toTaskListQuery({ page, search, filters }) {
+  const { [TASK_FILTERS.sort]: sort, [TASK_FILTERS.pageSize]: pageSize, ...apiFilters } = filters;
+  return { page, page_size: readPageSize(pageSize), search, ...apiFilters, ...TASK_SORT_QUERY[sort] };
+}
+
+export function hasTaskFilters(search, filters) {
+  return Boolean(search || Object.entries(filters).some(([name, value]) => value && !TASK_LAYOUT_PARAMS.includes(name)));
 }

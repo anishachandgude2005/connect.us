@@ -2,6 +2,7 @@ import { NavLink } from 'react-router';
 import '../styles/Sidebar.css';
 import { ROUTES } from '../constants/routes';
 import { endSession } from '../services/session';
+import { classNames } from '../utils/classNames';
 import {
   BrandLogoIcon,
   HomeIcon,
@@ -30,7 +31,7 @@ const WORKSPACE_ITEMS = [
 ];
 
 function navItemClass({ isActive }) {
-  return `nav-item ${isActive ? 'nav-item--active' : ''}`.trim();
+  return classNames('nav-item', isActive && 'nav-item--active');
 }
 
 export default function Sidebar({ isOpen, onClose, familyName }) {

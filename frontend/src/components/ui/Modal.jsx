@@ -1,9 +1,19 @@
 import { useEffect, useId } from 'react';
 import { XIcon } from '../Icons';
 
-/** `busy` blocks closing while a save or delete is in flight, so the result is never lost. */
-export default function Modal({ title, onClose, busy = false, children }) {
+const MODAL_VARIANT_CLASS = {
+  dialog: { backdrop: 'modal-backdrop', panel: 'modal-panel' },
+  // Full height at the right edge, for reading a record's details beside the page.
+  drawer: { backdrop: 'modal-backdrop modal-backdrop--drawer', panel: 'modal-panel modal-panel--drawer' },
+};
+
+/**
+ * `busy` blocks closing while a save or delete is in flight, so the result is never lost.
+ * `variant`: 'dialog' (centred) or 'drawer'.
+ */
+export default function Modal({ title, onClose, busy = false, variant = 'dialog', children }) {
   const titleId = useId();
+  const variantClass = MODAL_VARIANT_CLASS[variant];
 
   useEffect(() => {
     function handleKeyDown(event) {
@@ -14,9 +24,9 @@ export default function Modal({ title, onClose, busy = false, children }) {
   }, [busy, onClose]);
 
   return (
-    <div className="modal-backdrop" onClick={busy ? undefined : onClose}>
+    <div className={variantClass.backdrop} onClick={busy ? undefined : onClose}>
       <div
-        className="modal-panel"
+        className={variantClass.panel}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

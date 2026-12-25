@@ -1,5 +1,8 @@
+import { WrenchIcon } from '../../components/Icons';
 import Badge from '../../components/ui/Badge';
+import IconTile from '../../components/ui/IconTile';
 import OptionalText from '../../components/ui/OptionalText';
+import RecordCell from '../../components/ui/RecordCell';
 import { MAINTENANCE_STATUS, MAINTENANCE_STATUS_BADGE_VARIANT } from '../../constants/appliances';
 import { formatDate } from '../../utils/date';
 import { formatCurrency, toTelHref } from '../../utils/format';
@@ -8,6 +11,22 @@ import MaintenanceRowActions from './MaintenanceRowActions';
 /** `context`: { isAdmin, onAction(action, record) }. */
 export const MAINTENANCE_COLUMNS = [
   {
+    key: 'type',
+    header: 'Type',
+    render: (record) => (
+      <RecordCell
+        media={<IconTile icon={WrenchIcon} tone={MAINTENANCE_STATUS_BADGE_VARIANT[record.display_status]} />}
+      >
+        <div className="cell-title">{record.maintenance_type}</div>
+        {record.notes && (
+          <div className="cell-subtitle cell-subtitle--truncate" title={record.notes}>
+            {record.notes}
+          </div>
+        )}
+      </RecordCell>
+    ),
+  },
+  {
     key: 'date',
     header: 'Date',
     render: (record) => (
@@ -15,20 +34,6 @@ export const MAINTENANCE_COLUMNS = [
         <div>{formatDate(record.maintenance_date)}</div>
         {record.status === MAINTENANCE_STATUS.completed && (
           <div className="cell-subtitle">Done {formatDate(record.completion_date)}</div>
-        )}
-      </>
-    ),
-  },
-  {
-    key: 'type',
-    header: 'Type',
-    render: (record) => (
-      <>
-        <div className="cell-title">{record.maintenance_type}</div>
-        {record.notes && (
-          <div className="cell-subtitle cell-subtitle--truncate" title={record.notes}>
-            {record.notes}
-          </div>
         )}
       </>
     ),

@@ -19,12 +19,12 @@ export default function InviteCodeStep({ family }) {
 
         <div className="invite-code-step">
           <span className="invite-code-pill">{family.invite_code}</span>
-          <Button variant="secondary" onClick={() => copy(family.invite_code)}>
+          <Button variant="outlined" color="neutral" onClick={() => copy(family.invite_code)}>
             {copied ? 'Copied!' : 'Copy code'}
           </Button>
         </div>
 
-        <Button variant="darkFull" onClick={() => finishSetup.mutate()} loading={finishSetup.isPending}>
+        <Button size="large" fullWidth onClick={() => finishSetup.mutate()} loading={finishSetup.isPending}>
           Continue to dashboard
         </Button>
         <p className="field-hint invite-code-step-hint">

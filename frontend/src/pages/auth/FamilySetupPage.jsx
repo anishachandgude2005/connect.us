@@ -4,7 +4,9 @@ import { HomeIcon } from '../../components/Icons';
 import { FamilyCouchIllustration } from '../../components/Illustrations';
 import Alert from '../../components/ui/Alert';
 import Button from '../../components/ui/Button';
+import Input from '../../components/ui/Input';
 import { useCreateFamily, useJoinFamily } from '../../hooks/useFamily';
+import { useFormFields } from '../../hooks/useFormFields';
 import { endSession } from '../../services/session';
 import InviteCodeStep from './InviteCodeStep';
 
@@ -20,8 +22,8 @@ function LinkIcon() {
 export default function FamilySetupPage() {
   const createFamily = useCreateFamily();
   const joinFamily = useJoinFamily();
-  const [createForm, setCreateForm] = useState({ name: '', city: '' });
-  const [joinForm, setJoinForm] = useState({ inviteCode: '', relation: '' });
+  const { form: createForm, updateField: updateCreateField } = useFormFields({ name: '', city: '' });
+  const { form: joinForm, updateField: updateJoinField } = useFormFields({ inviteCode: '', relation: '' });
   const [formError, setFormError] = useState('');
 
   // One request at a time: creating and joining both change which family the account belongs to.
@@ -57,9 +59,9 @@ export default function FamilySetupPage() {
   const actions = (
     <>
       <span className="pill-tag pill-tag--inline">Family setup</span>
-      <button type="button" className="text-link" onClick={endSession}>
+      <Button variant="text" onClick={endSession}>
         Log out
-      </button>
+      </Button>
     </>
   );
 
@@ -94,33 +96,27 @@ export default function FamilySetupPage() {
               <h2>Create a Family</h2>
               <p className="setup-option-sub">A fresh start for your shared plans. Create a space and invite your people.</p>
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="setup-family-name">Family name</label>
-                <input
-                  id="setup-family-name"
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. The Sharma Family"
-                  value={createForm.name}
-                  onChange={(event) => setCreateForm((form) => ({ ...form, name: event.target.value }))}
-                />
-                <span className="field-hint">Choose a name that feels like home.</span>
-              </div>
+              <Input
+                id="setup-family-name"
+                label="Family name"
+                hint="Choose a name that feels like home."
+                type="text"
+                placeholder="e.g. The Sharma Family"
+                value={createForm.name}
+                onChange={updateCreateField('name')}
+              />
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="setup-family-city">City / Location (optional)</label>
-                <input
-                  id="setup-family-city"
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. Pune"
-                  value={createForm.city}
-                  onChange={(event) => setCreateForm((form) => ({ ...form, city: event.target.value }))}
-                />
-              </div>
+              <Input
+                id="setup-family-city"
+                label="City / Location (optional)"
+                type="text"
+                placeholder="e.g. Pune"
+                value={createForm.city}
+                onChange={updateCreateField('city')}
+              />
             </fieldset>
 
-            <Button type="submit" variant="darkFull" loading={createFamily.isPending} disabled={isBusy}>
+            <Button type="submit" size="large" fullWidth loading={createFamily.isPending} disabled={isBusy}>
               {createFamily.isPending ? 'Creating family…' : 'Create family'}
             </Button>
           </form>
@@ -133,35 +129,31 @@ export default function FamilySetupPage() {
               <h2>Join a Family</h2>
               <p className="setup-option-sub">Already have an invitation code? Your family&apos;s space is waiting for you.</p>
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="setup-invite-code">Invitation code</label>
-                <input
-                  id="setup-invite-code"
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. FAM-8X2K9A"
-                  value={joinForm.inviteCode}
-                  onChange={(event) => setJoinForm((form) => ({ ...form, inviteCode: event.target.value }))}
-                />
-                <span className="field-hint">Ask your family admin for the code.</span>
-              </div>
+              <Input
+                id="setup-invite-code"
+                label="Invitation code"
+                hint="Ask your family admin for the code."
+                type="text"
+                placeholder="e.g. FAM-8X2K9A"
+                value={joinForm.inviteCode}
+                onChange={updateJoinField('inviteCode')}
+              />
 
-              <div className="form-group">
-                <label className="form-label" htmlFor="setup-relation">Your relation (optional)</label>
-                <input
-                  id="setup-relation"
-                  type="text"
-                  className="form-input"
-                  placeholder="e.g. Parent, Sibling, Spouse"
-                  value={joinForm.relation}
-                  onChange={(event) => setJoinForm((form) => ({ ...form, relation: event.target.value }))}
-                />
-              </div>
+              <Input
+                id="setup-relation"
+                label="Your relation (optional)"
+                type="text"
+                placeholder="e.g. Parent, Sibling, Spouse"
+                value={joinForm.relation}
+                onChange={updateJoinField('relation')}
+              />
             </fieldset>
 
             <Button
               type="submit"
-              variant={joinForm.inviteCode.trim() ? 'darkFull' : 'softFull'}
+              variant={joinForm.inviteCode.trim() ? 'contained' : 'soft'}
+              size="large"
+              fullWidth
               loading={joinFamily.isPending}
               disabled={isBusy}
             >

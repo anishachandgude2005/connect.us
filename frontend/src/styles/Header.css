@@ -82,7 +82,7 @@
   border-radius: 9px;
   background-color: #e05260;
   border: 2px solid var(--bg-surface);
-  color: #ffffff;
+  color: var(--text-on-primary);
   font-size: 10.5px;
   font-weight: 700;
   line-height: 14px;
@@ -219,8 +219,8 @@ button.notification-item:hover {
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #7654b5, #493276);
-  color: #ffffff;
+  background: linear-gradient(135deg, var(--purple-primary), var(--purple-dark));
+  color: var(--text-on-primary);
   font-size: 13px;
   font-weight: 600;
   display: inline-flex;

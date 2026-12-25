@@ -1,3 +1,4 @@
+import { ArrowRightIcon, InfoIcon } from '../Icons';
 import Alert from './Alert';
 import Button from './Button';
 
@@ -6,8 +7,11 @@ export default function SingleRecordNotice({ noun, onShowAll }) {
   return (
     <Alert variant="info">
       <span className="single-record-notice">
-        Showing the {noun} you opened from a link.
-        <Button variant="link" onClick={onShowAll}>
+        <span className="single-record-notice-text">
+          <InfoIcon className="single-record-notice-icon" size={16} />
+          Showing the {noun} you opened from a link.
+        </span>
+        <Button variant="text" endIcon={ArrowRightIcon} onClick={onShowAll}>
           Show all {noun}s
         </Button>
       </span>

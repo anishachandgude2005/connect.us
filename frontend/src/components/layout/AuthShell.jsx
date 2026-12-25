@@ -1,6 +1,7 @@
 import { Link } from 'react-router';
 import '../../styles/Auth.css';
 import { ROUTES } from '../../constants/routes';
+import { classNames } from '../../utils/classNames';
 
 function Brand() {
   // One wrapper span: .public-brand is a flex container with a gap, which would split the word.
@@ -15,8 +16,8 @@ function Brand() {
 /** Topbar and footer shared by the sign-in, sign-up, verification and family-setup screens. */
 export default function AuthShell({ actions, centered = false, showFooter = true, className = '', children }) {
   return (
-    <div className={`public-shell ${className}`.trim()}>
-      <header className={`public-topbar ${centered ? 'public-topbar--centered' : ''}`.trim()}>
+    <div className={classNames('public-shell', className)}>
+      <header className={classNames('public-topbar', centered && 'public-topbar--centered')}>
         <Link to={ROUTES.landing} className="public-brand">
           <Brand />
         </Link>

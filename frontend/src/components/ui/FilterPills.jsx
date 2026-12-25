@@ -1,3 +1,5 @@
+import { classNames } from '../../utils/classNames';
+
 /** `options`: [{ value, label }]; an empty value means "all". */
 export default function FilterPills({ options, value, onChange, label }) {
   return (
@@ -6,7 +8,7 @@ export default function FilterPills({ options, value, onChange, label }) {
         <button
           key={option.value || 'all'}
           type="button"
-          className={`filter-pill ${option.value === value ? 'filter-pill--active' : ''}`.trim()}
+          className={classNames('filter-pill', option.value === value && 'filter-pill--active')}
           aria-pressed={option.value === value}
           onClick={() => onChange(option.value)}
         >

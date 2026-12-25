@@ -1,3 +1,5 @@
+import { DEFAULT_PAGE_SIZE, PAGE_SIZE_OPTIONS } from '../constants/ui';
+
 export const PAGE_GAP = 'gap';
 
 /** Page numbers to show, e.g. [1, 'gap', 4, 5, 6, 'gap', 10]: first, last and the current page's neighbours. */
@@ -16,4 +18,10 @@ export function getRangeLabel({ page, page_size: pageSize, total }) {
   const first = (page - 1) * pageSize + 1;
   const last = Math.min(page * pageSize, total);
   return `Showing ${first}–${last} of ${total}`;
+}
+
+/** A page size from the URL, kept only if it is one of the offered choices. */
+export function readPageSize(value) {
+  const pageSize = Number(value);
+  return PAGE_SIZE_OPTIONS.includes(pageSize) ? pageSize : DEFAULT_PAGE_SIZE;
 }

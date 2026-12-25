@@ -6,13 +6,13 @@ const COPY = {
   [PURCHASE_ACTION.markBought]: {
     title: 'Mark as bought',
     confirmLabel: 'Mark bought',
-    confirmVariant: 'dark',
+    confirmColor: 'primary',
     message: (purchase) => `Mark "${purchase.item_name}" as bought? This closes the request.`,
   },
   [PURCHASE_ACTION.delete]: {
     title: 'Delete request',
     confirmLabel: 'Delete request',
-    confirmVariant: 'danger',
+    confirmColor: 'danger',
     message: (purchase) => `Delete the request for "${purchase.item_name}"? This cannot be undone.`,
   },
 };
@@ -31,7 +31,7 @@ export default function PurchaseConfirmDialog({ action, purchase, onClose, onDon
       title={copy.title}
       message={copy.message(purchase)}
       confirmLabel={copy.confirmLabel}
-      confirmVariant={copy.confirmVariant}
+      confirmColor={copy.confirmColor}
       onConfirm={() => mutation.mutate(variables, { onSuccess: () => onDone(action) })}
       onCancel={onClose}
       loading={mutation.isPending}

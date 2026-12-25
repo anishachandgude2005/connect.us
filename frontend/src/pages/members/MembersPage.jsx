@@ -1,11 +1,14 @@
 import { useState } from 'react';
 import '../../styles/Modules.css';
+import { UsersIcon } from '../../components/Icons';
+import Card from '../../components/ui/Card';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
 import DataTable from '../../components/ui/DataTable';
 import ErrorState from '../../components/ui/ErrorState';
 import FilterPills from '../../components/ui/FilterPills';
 import ListEmptyState from '../../components/ui/ListEmptyState';
 import Pagination from '../../components/ui/Pagination';
+import PanelHeader from '../../components/ui/PanelHeader';
 import SearchInput from '../../components/ui/SearchInput';
 import { ROLE_OPTIONS } from '../../constants/roles';
 import { DEFAULT_PAGE_SIZE } from '../../constants/ui';
@@ -55,21 +58,17 @@ export default function MembersPage() {
     <div className="module-page">
       <FamilyOverview isAdmin={isAdmin} />
 
-      <section className="card table-panel">
-        <div className="table-toolbar">
-          <div>
-            <h3 className="panel-title">Members</h3>
-            <p className="panel-subtitle">Search by name, email, phone or relation.</p>
-          </div>
-          <div className="table-toolbar">
-            <FilterPills
-              label="Filter by role"
-              options={ROLE_FILTER_OPTIONS}
-              value={filters.role}
-              onChange={(role) => setFilter('role', role)}
-            />
-            <SearchInput value={search} onSearch={setSearch} placeholder="Search members" label="Search members" />
-          </div>
+      <Card className="table-panel">
+        <PanelHeader icon={UsersIcon} title="Members" subtitle="Search by name, email, phone or relation.">
+          <SearchInput value={search} onSearch={setSearch} placeholder="Search members" label="Search members" />
+        </PanelHeader>
+        <div className="table-toolbar table-toolbar--filters">
+          <FilterPills
+            label="Filter by role"
+            options={ROLE_FILTER_OPTIONS}
+            value={filters.role}
+            onChange={(role) => setFilter('role', role)}
+          />
         </div>
 
         {membersQuery.isError ? (
@@ -105,7 +104,7 @@ export default function MembersPage() {
             />
           </>
         )}
-      </section>
+      </Card>
 
       {editingMember && <EditMemberModal member={editingMember} onClose={() => setEditingMember(null)} />}
       {removingMember && (

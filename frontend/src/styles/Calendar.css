@@ -1,12 +1,119 @@
-/* Calendar: a month grid beside the picked day's agenda */
+/* Calendar: banner and filters, then the month beside the picked day and what's coming up */
+
+/* One colour per kind of item, shared by the filter swatches, the day badges, the agenda icons and the drawer. */
+.calendar-tone--event {
+  --tone-bg: var(--badge-purple-bg);
+  --tone-text: var(--badge-purple-text);
+}
+
+.calendar-tone--task {
+  --tone-bg: var(--badge-warning-bg);
+  --tone-text: var(--badge-warning-text);
+}
+
+.calendar-tone--document {
+  --tone-bg: var(--badge-danger-bg);
+  --tone-text: var(--badge-danger-text);
+}
+
+.calendar-tone--appliance {
+  --tone-bg: var(--badge-info-bg);
+  --tone-text: var(--badge-info-text);
+}
+
+.calendar-tone--maintenance {
+  --tone-bg: var(--badge-success-bg);
+  --tone-text: var(--badge-success-text);
+}
+
+/* Filters: each pill shows or hides one kind of item */
+.calendar-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.calendar-filter-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  min-width: 0;
+}
+
+.calendar-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--border-color);
+  background-color: var(--bg-surface);
+  box-shadow: var(--shadow-card);
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease;
+}
+
+.calendar-filter:hover {
+  border-color: var(--tone-text);
+}
+
+.calendar-filter:focus-visible {
+  outline: 2px solid var(--purple-primary);
+  outline-offset: 2px;
+}
+
+.calendar-swatch {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  border: 2px solid var(--tone-text);
+  background-color: var(--tone-text);
+  flex-shrink: 0;
+}
+
+.calendar-filter-count {
+  min-width: 22px;
+  padding: 1px 7px;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-subtle);
+  color: var(--text-secondary);
+  font-size: 11.5px;
+  text-align: center;
+}
+
+/* Off: hollow swatch, quieter pill. */
+.calendar-filter--off {
+  background-color: transparent;
+  border-style: dashed;
+  box-shadow: none;
+  color: var(--text-muted);
+}
+
+.calendar-filter--off .calendar-swatch {
+  background-color: transparent;
+}
+
+/* Layout: about 65 / 35 on a desktop */
 .calendar-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1.7fr) minmax(280px, 1fr);
+  grid-template-columns: minmax(0, 1.86fr) minmax(300px, 1fr);
   gap: 20px;
   align-items: start;
 }
 
-.calendar-header {
+.calendar-side {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  min-width: 0;
+}
+
+/* Card headings */
+.calendar-card-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -14,18 +121,101 @@
   margin-bottom: 16px;
 }
 
-.calendar-month-title {
-  font-size: 17px;
-  font-weight: 700;
-  color: var(--text-primary);
+.calendar-card-heading {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
+.calendar-card-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius-tile);
+  background-color: var(--purple-primary);
+  color: var(--text-on-primary);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.calendar-card-icon--soft {
+  width: 36px;
+  height: 36px;
+  background-color: var(--bg-purple-soft);
+  color: var(--purple-primary);
+}
+
+.calendar-card-title {
+  font-size: 18px;
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.3;
+}
+
+.calendar-month-title {
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--text-primary);
+  line-height: 1.25;
+}
+
+.calendar-card-subtitle {
+  font-size: 12.5px;
+  color: var(--text-secondary);
+  margin-top: 2px;
+}
+
+.calendar-agenda-date {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: var(--purple-dark);
+  white-space: nowrap;
+}
+
+.calendar-card-action {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 14px;
+  border-radius: var(--radius-pill);
+  background-color: var(--bg-purple-soft);
+  color: var(--purple-dark);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease;
+}
+
+.calendar-card-action:hover {
+  background-color: var(--bg-purple-tint);
+}
+
+.calendar-card-action-chevron {
+  transition: transform 0.15s ease;
+}
+
+.calendar-card-action-chevron--up {
+  transform: rotate(180deg);
+}
+
+/* Month navigation */
 .calendar-nav {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-shrink: 0;
 }
 
+/* As tall as the arrows beside it. */
+.calendar-nav-today {
+  height: 38px;
+}
+
+/* Month grid */
 .calendar-month {
   transition: opacity 0.15s ease;
 }
@@ -44,203 +234,161 @@
 
 .calendar-weekdays {
   margin-bottom: 8px;
+  padding: 8px 0;
+  border-radius: 10px;
+  background-color: var(--bg-subtle);
 }
 
 .calendar-weekday {
   text-align: center;
-  font-size: 11px;
-  font-weight: 600;
-  color: var(--text-muted);
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--text-secondary);
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  padding: 4px 0;
+  letter-spacing: 0.06em;
+}
+
+/* Rows share the tallest row's height, so every cell is the same size. */
+.calendar-grid {
+  grid-auto-rows: minmax(96px, 1fr);
 }
 
 .calendar-cell {
-  min-height: 92px;
+  position: relative;
   border-radius: 10px;
   border: 1px solid var(--border-color);
   background-color: var(--bg-surface);
   padding: 6px;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
   gap: 4px;
   min-width: 0;
-  text-align: left;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
-.calendar-cell--date {
-  color: inherit;
-  cursor: pointer;
-  font: inherit;
-}
-
-.calendar-cell--date:hover {
+.calendar-cell:hover {
   border-color: var(--purple-primary);
 }
 
-.calendar-cell--date:focus-visible {
+/* Stretched over the cell, under the badges, so a click anywhere picks the day. */
+.calendar-cell-select {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+}
+
+.calendar-cell-select:focus-visible {
   outline: 2px solid var(--purple-primary);
   outline-offset: 2px;
 }
 
-.calendar-cell--empty {
-  background-color: transparent;
-  border-color: transparent;
-}
-
-.calendar-cell--today {
-  background-color: var(--bg-purple-soft);
+.calendar-day-num {
+  position: relative;
+  pointer-events: none;
+  align-self: flex-start;
+  min-width: 24px;
+  height: 24px;
+  padding: 0 4px;
+  border-radius: var(--radius-pill);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--text-primary);
 }
 
 .calendar-cell--today .calendar-day-num {
-  color: var(--purple-dark);
+  background-color: var(--purple-primary);
+  color: var(--text-on-primary);
 }
 
 .calendar-cell--selected {
   border-color: var(--purple-primary);
   box-shadow: inset 0 0 0 1px var(--purple-primary);
+  background-color: var(--bg-purple-soft);
 }
 
-.calendar-day-num {
-  font-size: 12px;
-  font-weight: 700;
-  color: var(--text-primary);
+.calendar-cell--outside {
+  background-color: var(--bg-subtle);
 }
 
+.calendar-cell--outside .calendar-day-num {
+  color: var(--text-muted);
+  font-weight: 500;
+}
+
+.calendar-cell--outside .calendar-chips {
+  opacity: 0.6;
+}
+
+/* Clicks between the badges fall through to the cell's own button. */
 .calendar-chips {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 3px;
   min-width: 0;
+  pointer-events: none;
 }
 
 .calendar-chip {
-  display: block;
-  padding: 2px 6px;
-  border-radius: 5px;
-  font-size: 10.5px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  padding: 3px 6px;
+  border-radius: 6px;
+  background-color: var(--tone-bg);
+  color: var(--tone-text);
+  font-size: 11px;
   font-weight: 600;
-  line-height: 1.4;
+  line-height: 1.35;
+  text-align: left;
+  pointer-events: auto;
+  transition: box-shadow 0.15s ease;
+}
+
+.calendar-chip:hover {
+  box-shadow: inset 0 0 0 1px currentColor;
+}
+
+.calendar-chip:focus-visible {
+  outline: 2px solid var(--tone-text);
+  outline-offset: 1px;
+}
+
+.calendar-chip-icon {
+  flex-shrink: 0;
+}
+
+.calendar-chip-text {
+  min-width: 0;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .calendar-more {
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--text-muted);
-  padding-left: 2px;
-}
-
-/* One colour per item type, shared by chips, legend swatches and the agenda. */
-.calendar-chip--event {
-  background-color: var(--badge-purple-bg);
-  color: var(--badge-purple-text);
-}
-
-.calendar-chip--task {
-  background-color: var(--badge-warning-bg);
-  color: var(--badge-warning-text);
-}
-
-.calendar-chip--document {
-  background-color: var(--badge-danger-bg);
-  color: var(--badge-danger-text);
-}
-
-.calendar-chip--appliance {
-  background-color: #e8f0fa;
-  color: #2f6aa3;
-}
-
-.calendar-chip--maintenance {
-  background-color: #e6f6ee;
-  color: #1e7a4c;
-}
-
-.calendar-swatch {
-  width: 10px;
-  height: 10px;
-  border-radius: 3px;
-  flex-shrink: 0;
-}
-
-.calendar-swatch--event {
-  background-color: var(--badge-purple-text);
-}
-
-.calendar-swatch--task {
-  background-color: var(--badge-warning-text);
-}
-
-.calendar-swatch--document {
-  background-color: var(--badge-danger-text);
-}
-
-.calendar-swatch--appliance {
-  background-color: #2f6aa3;
-}
-
-.calendar-swatch--maintenance {
-  background-color: #1e7a4c;
-}
-
-/* Legend: each entry also turns its type on or off. */
-.calendar-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.calendar-legend-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  padding: 7px 12px;
-  border-radius: 999px;
-  border: 1px solid var(--border-color);
-  background-color: var(--bg-surface);
-  font-size: 12.5px;
-  font-weight: 600;
-  color: var(--text-primary);
-}
-
-.calendar-legend-item:hover {
-  border-color: var(--purple-primary);
-}
-
-.calendar-legend-item--off {
-  color: var(--text-muted);
-  background-color: transparent;
-  text-decoration: line-through;
-}
-
-.calendar-legend-item--off .calendar-swatch {
-  opacity: 0.35;
-}
-
-.calendar-legend-count {
-  min-width: 20px;
-  padding: 1px 6px;
-  border-radius: 999px;
-  background-color: var(--bg-subtle);
-  color: var(--text-secondary);
+  align-self: flex-start;
+  padding: 1px 4px;
+  border-radius: 4px;
   font-size: 11px;
-  text-align: center;
+  font-weight: 600;
+  color: var(--purple-primary);
+  pointer-events: auto;
+}
+
+.calendar-more:hover {
+  text-decoration: underline;
 }
 
 /* The picked day's agenda */
-.calendar-agenda {
-  gap: 14px;
-}
-
 .agenda-list {
   display: flex;
   flex-direction: column;
+  gap: 10px;
   list-style: none;
   margin: 0;
   padding: 0;
@@ -248,19 +396,51 @@
 
 .agenda-item {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   gap: 12px;
-  padding: 12px 0;
-  border-top: 1px solid var(--border-color);
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: var(--radius-tile);
+  border: 1px solid transparent;
+  background-color: var(--bg-subtle);
+  color: inherit;
+  text-align: left;
+  transition: border-color 0.15s ease;
 }
 
-.agenda-item:first-child {
-  border-top: none;
-  padding-top: 0;
+/* Family events are what the day is planned around, so they stand out from deadlines. */
+.agenda-item--event {
+  background-color: var(--bg-purple-soft);
 }
 
-.agenda-item .calendar-swatch {
-  margin-top: 4px;
+button.agenda-item:hover {
+  border-color: var(--border-strong);
+}
+
+button.agenda-item:focus-visible {
+  outline: 2px solid var(--purple-primary);
+  outline-offset: 2px;
+}
+
+.agenda-item--skeleton {
+  padding: 0;
+  background-color: transparent;
+}
+
+.agenda-item-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background-color: var(--tone-bg);
+  color: var(--tone-text);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.agenda-item--event .agenda-item-icon {
+  background-color: var(--bg-purple-tint);
 }
 
 .agenda-item-body {
@@ -271,26 +451,138 @@
   min-width: 0;
 }
 
-.agenda-item-notes {
-  margin: 4px 0 0;
+.agenda-item-title {
+  font-size: 14.5px;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.agenda-item-meta {
   font-size: 12.5px;
   color: var(--text-secondary);
-  white-space: pre-line;
 }
 
-@media (max-width: 1080px) {
+.agenda-item-open {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background-color: var(--bg-surface);
+  color: var(--purple-primary);
+  box-shadow: var(--shadow-card);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+button.agenda-item:hover .agenda-item-open {
+  background-color: var(--purple-primary);
+  color: var(--text-on-primary);
+}
+
+.calendar-side-card .empty-state {
+  border: none;
+  padding: 20px 12px;
+}
+
+/* Upcoming */
+.upcoming-title {
+  max-width: 100%;
+  padding: 0;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-primary);
+  text-align: left;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.upcoming-title:hover {
+  color: var(--purple-primary);
+  text-decoration: underline;
+}
+
+.upcoming-title:focus-visible {
+  outline: 2px solid var(--purple-primary);
+  outline-offset: 2px;
+}
+
+.upcoming-meta {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* Details drawer: the item's kind, in its colour */
+.calendar-type-badge {
+  display: inline-flex;
+  padding: 3px 10px;
+  border-radius: var(--radius-pill);
+  background-color: var(--tone-bg);
+  color: var(--tone-text);
+  font-size: 12px;
+  font-weight: 600;
+}
+
+@media (max-width: 1180px) {
   .calendar-layout {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  /* Under the month, the day and Upcoming sit side by side. */
+  .calendar-side {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
   }
 }
 
-/* Too narrow for titles: each item becomes a dot in its colour. */
+@media (max-width: 760px) {
+  .calendar-side {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 @media (max-width: 640px) {
-  .calendar-cell {
-    min-height: 52px;
-    padding: 4px;
+  /* The pills scroll sideways instead of wrapping into rows. */
+  .calendar-filter-list {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    padding-bottom: 4px;
   }
 
+  .calendar-card-head {
+    flex-wrap: wrap;
+  }
+
+  .calendar-weekdays,
+  .calendar-grid {
+    gap: 4px;
+  }
+
+  .calendar-weekday {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+
+  .calendar-grid {
+    grid-auto-rows: minmax(52px, 1fr);
+  }
+
+  .calendar-cell {
+    padding: 4px;
+    gap: 3px;
+    border-radius: 8px;
+  }
+
+  .calendar-day-num {
+    min-width: 20px;
+    height: 20px;
+    font-size: 11px;
+  }
+
+  /* Too narrow for titles: each item becomes a dot in its colour, and a tap anywhere picks the day. */
   .calendar-chips {
     flex-direction: row;
     flex-wrap: wrap;
@@ -301,11 +593,18 @@
     height: 7px;
     padding: 0;
     border-radius: 50%;
-    font-size: 0;
-    background-color: currentColor;
+    background-color: var(--tone-text);
+    pointer-events: none;
+  }
+
+  .calendar-chip-icon,
+  .calendar-chip-text {
+    display: none;
   }
 
   .calendar-more {
+    padding: 0;
     font-size: 9px;
+    pointer-events: none;
   }
 }

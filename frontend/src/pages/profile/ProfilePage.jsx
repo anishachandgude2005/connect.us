@@ -1,10 +1,17 @@
 import { useState } from 'react';
 import '../../styles/Modules.css';
+import { SettingsIcon, UsersIcon } from '../../components/Icons';
 import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
-import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
+import FormActions from '../../components/ui/FormActions';
+import Input from '../../components/ui/Input';
+import ModuleBanner from '../../components/ui/ModuleBanner';
+import PanelHeader from '../../components/ui/PanelHeader';
+import RequiredMark from '../../components/ui/RequiredMark';
 import { ROLE_BADGE_VARIANT } from '../../constants/roles';
 import { PHONE_MAX_LENGTH } from '../../constants/ui';
+import { useFormFields } from '../../hooks/useFormFields';
 import { useUpdateProfile } from '../../hooks/useProfile';
 import { useSession } from '../../hooks/useSession';
 import { todayInputValue } from '../../utils/date';
@@ -21,15 +28,10 @@ function toForm(user) {
 export default function ProfilePage() {
   const { user } = useSession();
   const updateProfile = useUpdateProfile();
-  const [form, setForm] = useState(() => toForm(user));
+  const { form, updateField } = useFormFields(() => toForm(user), () => {
+    if (updateProfile.isSuccess) updateProfile.reset();
+  });
   const [formError, setFormError] = useState('');
-
-  function updateField(field) {
-    return (event) => {
-      if (updateProfile.isSuccess) updateProfile.reset();
-      setForm((current) => ({ ...current, [field]: event.target.value }));
-    };
-  }
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -49,58 +51,77 @@ export default function ProfilePage() {
 
   return (
     <div className="module-page">
-      <section className="module-banner">
-        <div>
-          <div className="module-banner-eyebrow">MY PROFILE</div>
-          <h2 className="module-banner-title">{user?.full_name}</h2>
-          <p className="module-banner-sub">
-            Keep your details current. Your family sees them in the members directory.
-          </p>
-        </div>
-        <div className="module-banner-actions">
-          <Badge variant={ROLE_BADGE_VARIANT[user?.role]}>{user?.role}</Badge>
-        </div>
-      </section>
+      <ModuleBanner
+        icon={SettingsIcon}
+        eyebrow="MY PROFILE"
+        title={user?.full_name}
+        description="Keep your details current. Your family sees them in the members directory."
+        actions={<Badge variant={ROLE_BADGE_VARIANT[user?.role]}>{user?.role}</Badge>}
+      />
 
-      <section className="card">
+      <Card className="table-panel">
+        <PanelHeader icon={UsersIcon} title="Personal details" subtitle="Shown to your family in the members directory." />
         <form className="profile-form" onSubmit={handleSubmit} noValidate>
           <fieldset className="setup-fieldset" disabled={updateProfile.isPending}>
+            <p className="form-required-note">
+              Fields marked <RequiredMark /> are required.
+            </p>
             <div className="form-grid-2">
-              <div className="form-group">
-                <label className="form-label" htmlFor="profile-name">Full name</label>
-                <input id="profile-name" type="text" autoComplete="name" className="form-input" maxLength={120} value={form.full_name} onChange={updateField('full_name')} />
-              </div>
+              <Input
+                id="profile-name"
+                label="Full name"
+                required
+                type="text"
+                autoComplete="name"
+                maxLength={120}
+                value={form.full_name}
+                onChange={updateField('full_name')}
+              />
               <div className="form-group">
                 <span className="form-label">Email address</span>
                 <p className="readonly-field">{user?.email}</p>
               </div>
             </div>
             <div className="form-grid-2">
-              <div className="form-group">
-                <label className="form-label" htmlFor="profile-phone">Phone</label>
-                <input id="profile-phone" type="tel" autoComplete="tel" className="form-input" placeholder="+91 98765 43210" maxLength={PHONE_MAX_LENGTH} value={form.phone} onChange={updateField('phone')} />
-              </div>
-              <div className="form-group">
-                <label className="form-label" htmlFor="profile-dob">Date of birth</label>
-                <input id="profile-dob" type="date" className="form-input" max={todayInputValue()} value={form.date_of_birth} onChange={updateField('date_of_birth')} />
-              </div>
+              <Input
+                id="profile-phone"
+                label="Phone"
+                type="tel"
+                autoComplete="tel"
+                placeholder="+91 98765 43210"
+                maxLength={PHONE_MAX_LENGTH}
+                value={form.phone}
+                onChange={updateField('phone')}
+              />
+              <Input
+                id="profile-dob"
+                label="Date of birth"
+                type="date"
+                max={todayInputValue()}
+                value={form.date_of_birth}
+                onChange={updateField('date_of_birth')}
+              />
             </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="profile-relation">Relation in the family</label>
-              <input id="profile-relation" type="text" className="form-input" placeholder="e.g. Father, Daughter" maxLength={60} value={form.relation} onChange={updateField('relation')} />
-            </div>
+            <Input
+              id="profile-relation"
+              label="Relation in the family"
+              type="text"
+              placeholder="e.g. Father, Daughter"
+              maxLength={60}
+              value={form.relation}
+              onChange={updateField('relation')}
+            />
           </fieldset>
 
           <Alert>{formError || updateProfile.error?.message}</Alert>
           {updateProfile.isSuccess && <Alert variant="info">Your profile has been saved.</Alert>}
 
-          <div className="form-actions">
-            <Button type="submit" loading={updateProfile.isPending}>
-              {updateProfile.isPending ? 'Saving…' : 'Save profile'}
-            </Button>
-          </div>
+          <FormActions
+            submitLabel={updateProfile.isPending ? 'Saving…' : 'Save profile'}
+            loading={updateProfile.isPending}
+          />
         </form>
-      </section>
+      </Card>
     </div>
   );
 }

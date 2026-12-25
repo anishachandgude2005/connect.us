@@ -1,4 +1,6 @@
 export const DEFAULT_PAGE_SIZE = 10;
+// Rows-per-page choices; all within the API's MAX_PAGE_SIZE (100).
+export const PAGE_SIZE_OPTIONS = [10, 25, 50];
 // Under the greeting, in the header and on the dashboard's banner.
 export const GREETING_SUBTITLE = 'Here’s what’s happening with your family today.';
 export const SEARCH_DEBOUNCE_MS = 300;

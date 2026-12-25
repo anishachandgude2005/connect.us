@@ -1,4 +1,7 @@
 import { Link } from 'react-router';
+import { WrenchIcon } from '../../components/Icons';
+import IconTile from '../../components/ui/IconTile';
+import RecordCell from '../../components/ui/RecordCell';
 import { AMC_STATUS_LABEL, WARRANTY_STATUS_LABEL } from '../../constants/appliances';
 import { applianceDetailPath } from '../../constants/routes';
 import { renderCover, renderNextMaintenance } from './applianceCells';
@@ -10,14 +13,14 @@ export const APPLIANCE_COLUMNS = [
     key: 'appliance',
     header: 'Appliance',
     render: (appliance) => (
-      <>
+      <RecordCell media={<IconTile icon={WrenchIcon} />}>
         <Link to={applianceDetailPath(appliance.id)} className="cell-title cell-link">
           {appliance.name}
         </Link>
         <div className="cell-subtitle">
           {[appliance.brand_model, appliance.serial_number && `S/N ${appliance.serial_number}`].filter(Boolean).join(' · ')}
         </div>
-      </>
+      </RecordCell>
     ),
   },
   {
