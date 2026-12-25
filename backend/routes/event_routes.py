@@ -1,6 +1,6 @@
 from datetime import datetime
 from flask import Blueprint, request, jsonify, g
-from config.auth_utils import auth_required
+from config.auth_utils import admin_required, auth_required
 from models.event_model import (
     VALID_EVENT_TYPES,
     create_event,
@@ -55,7 +55,7 @@ def get_events():
 
 
 @events_bp.route("", methods=["POST"])
-@auth_required
+@admin_required
 def add_event():
     family_id = g.current_user.get("family_id")
     if not family_id:
@@ -71,7 +71,7 @@ def add_event():
 
 
 @events_bp.route("/<int:event_id>", methods=["PUT"])
-@auth_required
+@admin_required
 def edit_event(event_id):
     family_id = g.current_user.get("family_id")
     if not family_id:
@@ -89,7 +89,7 @@ def edit_event(event_id):
 
 
 @events_bp.route("/<int:event_id>", methods=["DELETE"])
-@auth_required
+@admin_required
 def remove_event(event_id):
     family_id = g.current_user.get("family_id")
     if not family_id:

@@ -38,6 +38,7 @@ def compute_occurrence(event_date_str, is_recurring_yearly, today=None):
 def _enrich_event(row):
     if not row:
         return None
+    row["event_date"] = str(row["event_date"])[:10]
     row["is_recurring_yearly"] = bool(row.get("is_recurring_yearly"))
     next_occ, days_until = compute_occurrence(
         row["event_date"], row["is_recurring_yearly"]

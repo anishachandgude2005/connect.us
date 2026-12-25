@@ -53,7 +53,29 @@ function eventOccursOnDate(event, year, monthIndex, day) {
   return origYear === year && origMonth === monthIndex && origDay === day;
 }
 
-export default function CalendarPage({ searchQuery = '' }) {
+function eventDateInMonth(event, year, monthIndex) {
+  if (!event.event_date) return null;
+  const [yStr, mStr, dStr] = event.event_date.split('-');
+  const origYear = Number(yStr);
+  const origMonth = Number(mStr) - 1;
+  const origDay = Number(dStr);
+
+  if (event.is_recurring_yearly) {
+    if (origMonth !== monthIndex) return null;
+    const day =
+      origMonth === 1 && origDay === 29 && !isLeapYear(year) ? 28 : origDay;
+    return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+  }
+  if (origYear !== year || origMonth !== monthIndex) return null;
+  return event.event_date;
+}
+
+function dateKey(year, monthIndex, day) {
+  return `${year}-${String(monthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+export default function CalendarPage({ searchQuery = '', user }) {
+  const isAdmin = user?.role === 'Family admin';
   const [events, setEvents] = useState([]);
   const [activeType, setActiveType] = useState('All');
   const [loading, setLoading] = useState(true);
@@ -62,6 +84,9 @@ export default function CalendarPage({ searchQuery = '' }) {
   const today = new Date();
   const [viewYear, setViewYear] = useState(today.getFullYear());
   const [viewMonth, setViewMonth] = useState(today.getMonth());
+  const [selectedDate, setSelectedDate] = useState(
+    dateKey(today.getFullYear(), today.getMonth(), today.getDate())
+  );
 
   const [showModal, setShowModal] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -99,31 +124,34 @@ export default function CalendarPage({ searchQuery = '' }) {
   }, []);
 
   function prevMonth() {
-    if (viewMonth === 0) {
-      setViewMonth(11);
-      setViewYear((y) => y - 1);
-    } else {
-      setViewMonth((m) => m - 1);
-    }
+    const previousMonth = new Date(viewYear, viewMonth - 1, 1);
+    setViewYear(previousMonth.getFullYear());
+    setViewMonth(previousMonth.getMonth());
+    setSelectedDate(
+      dateKey(previousMonth.getFullYear(), previousMonth.getMonth(), 1)
+    );
   }
 
   function nextMonth() {
-    if (viewMonth === 11) {
-      setViewMonth(0);
-      setViewYear((y) => y + 1);
-    } else {
-      setViewMonth((m) => m + 1);
-    }
+    const followingMonth = new Date(viewYear, viewMonth + 1, 1);
+    setViewYear(followingMonth.getFullYear());
+    setViewMonth(followingMonth.getMonth());
+    setSelectedDate(
+      dateKey(followingMonth.getFullYear(), followingMonth.getMonth(), 1)
+    );
   }
 
   function goToday() {
     setViewYear(today.getFullYear());
     setViewMonth(today.getMonth());
+    setSelectedDate(
+      dateKey(today.getFullYear(), today.getMonth(), today.getDate())
+    );
   }
 
   function openCreateModal() {
     setEditingId(null);
-    setForm(EMPTY_EVENT);
+    setForm({ ...EMPTY_EVENT, event_date: selectedDate });
     setShowModal(true);
   }
 
@@ -178,15 +206,24 @@ export default function CalendarPage({ searchQuery = '' }) {
   }
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
-  const filteredEvents = events.filter((ev) => {
-    if (activeType !== 'All' && ev.event_type !== activeType) return false;
-    if (normalizedQuery) {
-      const haystack =
-        `${ev.title} ${ev.event_type} ${ev.location || ''} ${ev.description || ''}`.toLowerCase();
-      if (!haystack.includes(normalizedQuery)) return false;
-    }
-    return true;
-  });
+  const monthEvents = events.filter((ev) =>
+    eventDateInMonth(ev, viewYear, viewMonth)
+  );
+  const filteredEvents = monthEvents
+    .filter((ev) => {
+      if (activeType !== 'All' && ev.event_type !== activeType) return false;
+      if (normalizedQuery) {
+        const haystack =
+          `${ev.title} ${ev.event_type} ${ev.location || ''} ${ev.description || ''}`.toLowerCase();
+        if (!haystack.includes(normalizedQuery)) return false;
+      }
+      return true;
+    })
+    .sort((a, b) =>
+      eventDateInMonth(a, viewYear, viewMonth).localeCompare(
+        eventDateInMonth(b, viewYear, viewMonth)
+      )
+    );
 
   const upcoming30Count = events.filter(
     (e) => !e.is_past && e.days_until <= 30
@@ -225,9 +262,11 @@ export default function CalendarPage({ searchQuery = '' }) {
           </p>
         </div>
         <div className="module-banner-actions">
-          <button type="button" className="btn-dark" onClick={openCreateModal}>
-            + Add Event
-          </button>
+          {isAdmin && (
+            <button type="button" className="btn-dark" onClick={openCreateModal}>
+              + Add Event
+            </button>
+          )}
         </div>
       </section>
 
@@ -325,12 +364,17 @@ export default function CalendarPage({ searchQuery = '' }) {
                 day === today.getDate() &&
                 viewMonth === today.getMonth() &&
                 viewYear === today.getFullYear();
+              const cellDate = dateKey(viewYear, viewMonth, day);
 
               return (
-                <div
+                <button
+                  type="button"
                   key={day}
-                  className={`calendar-cell ${isToday ? 'calendar-cell--today' : ''} ${dayEvents.length > 0 ? 'calendar-cell--has-events' : ''}`}
+                  className={`calendar-cell calendar-cell--date ${isToday ? 'calendar-cell--today' : ''} ${dayEvents.length > 0 ? 'calendar-cell--has-events' : ''} ${selectedDate === cellDate ? 'calendar-cell--selected' : ''}`}
                   title={dayEvents.map((e) => e.title).join(', ')}
+                  aria-label={`${monthLabel} ${day}${dayEvents.length ? `, ${dayEvents.length} event${dayEvents.length === 1 ? '' : 's'}` : ''}`}
+                  aria-pressed={selectedDate === cellDate}
+                  onClick={() => setSelectedDate(cellDate)}
                 >
                   <span className="calendar-day-num">{day}</span>
                   {dayEvents.length > 0 && (
@@ -349,7 +393,7 @@ export default function CalendarPage({ searchQuery = '' }) {
                       ))}
                     </div>
                   )}
-                </div>
+                </button>
               );
             })}
           </div>
@@ -359,9 +403,9 @@ export default function CalendarPage({ searchQuery = '' }) {
         <section className="card">
           <div className="card-header">
             <div>
-              <h3 className="card-title">Events</h3>
+              <h3 className="card-title">Events in {monthLabel}</h3>
               <p className="card-subtitle">
-                Upcoming celebrations, functions, and past history
+                Celebrations and functions scheduled in this month
               </p>
             </div>
           </div>
@@ -372,8 +416,8 @@ export default function CalendarPage({ searchQuery = '' }) {
             <div className="empty-state">
               <h3>No events found</h3>
               <p>
-                Click &ldquo;+ Add Event&rdquo; to schedule a birthday,
-                anniversary, or family gathering.
+              No events match this month and filters. Click &ldquo;+ Add
+              Event&rdquo; to schedule one.
               </p>
             </div>
           ) : (
@@ -395,7 +439,7 @@ export default function CalendarPage({ searchQuery = '' }) {
                       <div style={{ minWidth: 0 }}>
                         <div className="item-card-title">{ev.title}</div>
                         <div className="item-card-sub">
-                          {ev.next_occurrence}
+                          {eventDateInMonth(ev, viewYear, viewMonth)}
                           {ev.event_time ? ` · ${ev.event_time}` : ''}
                           {ev.location ? ` · ${ev.location}` : ''}
                         </div>
@@ -431,22 +475,24 @@ export default function CalendarPage({ searchQuery = '' }) {
                     <p className="task-board-desc">{ev.description}</p>
                   )}
 
-                  <div className="card-actions">
-                    <button
-                      type="button"
-                      className="btn-secondary"
-                      onClick={() => openEditModal(ev)}
-                    >
-                      Edit
-                    </button>
-                    <button
-                      type="button"
-                      className="btn-danger-soft"
-                      onClick={() => handleDelete(ev.id)}
-                    >
-                      Delete
-                    </button>
-                  </div>
+                  {isAdmin && (
+                    <div className="card-actions">
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => openEditModal(ev)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-danger-soft"
+                        onClick={() => handleDelete(ev.id)}
+                      >
+                        Delete
+                      </button>
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -454,7 +500,7 @@ export default function CalendarPage({ searchQuery = '' }) {
         </section>
       </div>
 
-      {showModal && (
+      {isAdmin && showModal && (
         <div className="modal-backdrop" role="dialog" aria-modal="true">
           <div className="modal-panel">
             <div className="modal-header">
