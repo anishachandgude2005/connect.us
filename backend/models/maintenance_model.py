@@ -55,8 +55,12 @@ def _get_maintenance(db, family_id, maintenance_id):
 
 
 def _ensure_maintenance_task(family_id, created_by, maintenance, db=None):
-    if maintenance["status"] != "Scheduled" or not _is_due_for_task(
-        maintenance["maintenance_date"]
+    if (
+        maintenance.get("reminder_dismissed")
+        or maintenance["status"] != "Scheduled"
+        or not _is_due_for_task(
+            maintenance["maintenance_date"]
+        )
     ):
         return
 
@@ -81,6 +85,24 @@ def _ensure_maintenance_task(family_id, created_by, maintenance, db=None):
 def _ensure_maintenance_task_in_transaction(
     family_id, created_by, maintenance, db
 ):
+    current = db.fetch_one(
+        """
+        SELECT mr.status, mr.reminder_dismissed, mr.maintenance_date
+        FROM maintenance_records mr
+        JOIN appliances a ON a.id = mr.appliance_id
+        WHERE mr.id = %s AND a.family_id = %s
+        """,
+        (maintenance["id"], family_id),
+    )
+    if (
+        not current
+        or current["reminder_dismissed"]
+        or current["status"] != "Scheduled"
+        or not _is_due_for_task(current["maintenance_date"])
+    ):
+        return
+    maintenance = {**maintenance, **current}
+
     marker = (
         f"[Appliance #{maintenance['appliance_id']} | service]"
         if maintenance["maintenance_type"] == "Scheduled"
@@ -181,7 +203,9 @@ def ensure_due_maintenance_tasks(family_id):
             SELECT mr.*, a.name AS appliance_name
             FROM maintenance_records mr
             JOIN appliances a ON a.id = mr.appliance_id
-            WHERE a.family_id = %s AND mr.status = 'Scheduled'
+            WHERE a.family_id = %s
+              AND mr.status = 'Scheduled'
+              AND mr.reminder_dismissed = 0
             """,
             (family_id,),
         )
@@ -355,7 +379,8 @@ def _ensure_automatic_service_record(db, family_id, created_by, appliance):
         db.execute(
             """
             UPDATE maintenance_records
-            SET status = 'Scheduled', updated_at = CURRENT_TIMESTAMP
+            SET status = 'Scheduled', reminder_dismissed = 0,
+                updated_at = CURRENT_TIMESTAMP
             WHERE id = %s AND status = 'Cancelled'
             """,
             (cancelled["id"],),

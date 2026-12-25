@@ -121,6 +121,7 @@ CREATE TABLE IF NOT EXISTS maintenance_records (
     source ENUM('automatic', 'manual') NOT NULL DEFAULT 'manual',
     maintenance_date DATE NOT NULL,
     status ENUM('Scheduled', 'Completed', 'Cancelled') NOT NULL DEFAULT 'Scheduled',
+    reminder_dismissed TINYINT(1) NOT NULL DEFAULT 0,
     completion_date DATE NULL,
     cost DECIMAL(10, 2) NULL,
     service_provider VARCHAR(160) DEFAULT '',

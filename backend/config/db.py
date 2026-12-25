@@ -239,6 +239,7 @@ def _init_sqlite_tables(conn):
             source TEXT NOT NULL DEFAULT 'manual',
             maintenance_date TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'Scheduled',
+            reminder_dismissed INTEGER NOT NULL DEFAULT 0,
             completion_date TEXT,
             cost REAL,
             service_provider TEXT DEFAULT '',
@@ -274,6 +275,15 @@ def _ensure_sqlite_maintenance_schema(conn):
     maintenance_columns = {
         row["name"]: row for row in conn.execute("PRAGMA table_info(maintenance_records)")
     }
+    if "reminder_dismissed" not in maintenance_columns:
+        conn.execute(
+            "ALTER TABLE maintenance_records ADD COLUMN "
+            "reminder_dismissed INTEGER NOT NULL DEFAULT 0"
+        )
+        maintenance_columns = {
+            row["name"]: row
+            for row in conn.execute("PRAGMA table_info(maintenance_records)")
+        }
     expected_maintenance_columns = {
         "id": "INTEGER",
         "appliance_id": "INTEGER",
@@ -281,6 +291,7 @@ def _ensure_sqlite_maintenance_schema(conn):
         "source": "TEXT",
         "maintenance_date": "TEXT",
         "status": "TEXT",
+        "reminder_dismissed": "INTEGER",
         "completion_date": "TEXT",
         "cost": "REAL",
         "service_provider": "TEXT",
@@ -306,6 +317,13 @@ def _ensure_sqlite_maintenance_schema(conn):
         raise RuntimeError("SQLite maintenance_records.appliance_id must be NOT NULL.")
     if maintenance_columns["maintenance_date"]["notnull"] != 1:
         raise RuntimeError("SQLite maintenance_records.maintenance_date must be NOT NULL.")
+    if (
+        maintenance_columns["reminder_dismissed"]["notnull"] != 1
+        or maintenance_columns["reminder_dismissed"]["dflt_value"] not in ("0", "(0)")
+    ):
+        raise RuntimeError(
+            "SQLite maintenance_records.reminder_dismissed must be NOT NULL with a default of 0."
+        )
 
     maintenance_forekeys = conn.execute(
         "PRAGMA foreign_key_list(maintenance_records)"

@@ -4,7 +4,7 @@ import re
 
 from flask import Blueprint, g, jsonify, request
 
-from config.auth_utils import auth_required
+from config.auth_utils import admin_required, auth_required
 from config.db import INTEGRITY_ERRORS, is_unique_constraint_error
 from models.maintenance_model import (
     complete_maintenance_record,
@@ -109,7 +109,7 @@ def get_appliance_maintenance(appliance_id):
 @maintenance_bp.route(
     "/appliances/<int:appliance_id>/maintenance", methods=["POST"]
 )
-@auth_required
+@admin_required
 def add_appliance_maintenance(appliance_id):
     family_id = g.current_user.get("family_id")
     if not family_id:
@@ -150,7 +150,7 @@ def add_appliance_maintenance(appliance_id):
 @maintenance_bp.route(
     "/maintenance/<int:maintenance_id>", methods=["PUT"]
 )
-@auth_required
+@admin_required
 def edit_maintenance(maintenance_id):
     family_id = g.current_user.get("family_id")
     if not family_id:
@@ -185,7 +185,7 @@ def edit_maintenance(maintenance_id):
 @maintenance_bp.route(
     "/maintenance/<int:maintenance_id>/complete", methods=["PATCH"]
 )
-@auth_required
+@admin_required
 def finish_maintenance(maintenance_id):
     family_id = g.current_user.get("family_id")
     if not family_id:

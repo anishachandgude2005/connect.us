@@ -105,6 +105,18 @@ class MaintenancePersistenceTests(unittest.TestCase):
         connection.execute("PRAGMA foreign_keys = ON")
         _init_sqlite_tables(connection)
         self.db = KeepOpenDBConnection(connection, is_sqlite=True)
+        self.db.execute(
+            "INSERT INTO families (id, name, invite_code, created_by) "
+            "VALUES (%s, %s, %s, %s)",
+            (3, "Test Family", "FAM-TEST3", 5),
+        )
+        self.db.execute(
+            """
+            INSERT INTO users (id, full_name, email, password_hash, family_id, role)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            """,
+            (5, "Test User", "test5@example.com", "unused", 3, "Family admin"),
+        )
         self.appliance_id = self.add_appliance()
         self.patches = [
             patch("models.maintenance_model.get_db", return_value=self.db),
@@ -426,7 +438,11 @@ class MaintenancePersistenceTests(unittest.TestCase):
                 "notes": "Repair notes",
             },
         ):
-            g.current_user = {"family_id": 3, "id": 5}
+            g.current_user = {
+                "family_id": 3,
+                "id": 5,
+                "role": "Family admin",
+            }
             response = finish_maintenance.__wrapped__(record["id"])
 
         self.assertEqual(response.status_code, 200)
@@ -486,7 +502,11 @@ class MaintenancePersistenceTests(unittest.TestCase):
             method="PATCH",
             json={"status": "Completed"},
         ):
-            g.current_user = {"family_id": 3, "id": 5}
+            g.current_user = {
+                "family_id": 3,
+                "id": 5,
+                "role": "Family admin",
+            }
             response = change_task_status.__wrapped__(task["id"])
 
         self.assertEqual(response.status_code, 200)
@@ -526,7 +546,11 @@ class MaintenancePersistenceTests(unittest.TestCase):
             method="PATCH",
             json={"status": "Completed"},
         ):
-            g.current_user = {"family_id": 3, "id": 5}
+            g.current_user = {
+                "family_id": 3,
+                "id": 5,
+                "role": "Family admin",
+            }
             response = change_task_status.__wrapped__(task["id"])
 
         self.assertEqual(response.status_code, 200)
@@ -570,7 +594,11 @@ class MaintenancePersistenceTests(unittest.TestCase):
             method="PATCH",
             json={"completion_date": service_date},
         ):
-            g.current_user = {"family_id": 3, "id": 5}
+            g.current_user = {
+                "family_id": 3,
+                "id": 5,
+                "role": "Family admin",
+            }
             with patch(
                 "models.maintenance_model.update_task",
                 side_effect=AssertionError(
@@ -685,7 +713,11 @@ class MaintenancePersistenceTests(unittest.TestCase):
             "maintenance_date": date.today().isoformat(),
         }
         with app.test_request_context("/", method="POST", json=body):
-            g.current_user = {"family_id": 3, "id": 5}
+            g.current_user = {
+                "family_id": 3,
+                "id": 5,
+                "role": "Family admin",
+            }
             with patch(
                 "routes.maintenance_routes.create_maintenance_record",
                 side_effect=sqlite3.IntegrityError(
@@ -720,6 +752,39 @@ class MaintenancePersistenceTests(unittest.TestCase):
 
 
 class SQLiteMaintenanceSchemaValidationTests(unittest.TestCase):
+    def test_adds_dismissal_column_to_existing_sqlite_records(self):
+        connection = sqlite3.connect(":memory:")
+        connection.row_factory = sqlite3.Row
+        connection.execute("PRAGMA foreign_keys = ON")
+        _init_sqlite_tables(connection)
+        appliance_id = connection.execute(
+            "INSERT INTO appliances (family_id, name, created_by) "
+            "VALUES (3, 'Existing appliance', 5)"
+        ).lastrowid
+        maintenance_id = connection.execute(
+            """
+            INSERT INTO maintenance_records (
+                appliance_id, maintenance_type, maintenance_date, status, created_by
+            )
+            VALUES (?, 'Scheduled', ?, 'Scheduled', 5)
+            """,
+            (appliance_id, date.today().isoformat()),
+        ).lastrowid
+        connection.execute(
+            "ALTER TABLE maintenance_records DROP COLUMN reminder_dismissed"
+        )
+
+        try:
+            _init_sqlite_tables(connection)
+            migrated = connection.execute(
+                "SELECT status, reminder_dismissed FROM maintenance_records WHERE id = ?",
+                (maintenance_id,),
+            ).fetchone()
+            self.assertEqual(migrated["status"], "Scheduled")
+            self.assertEqual(migrated["reminder_dismissed"], 0)
+        finally:
+            connection.close()
+
     def test_rejects_maintenance_table_without_primary_key(self):
         connection = sqlite3.connect(":memory:")
         connection.row_factory = sqlite3.Row
@@ -806,6 +871,20 @@ class MySQLMigrationPreflightTests(unittest.TestCase):
             "migration stopped before table changes.",
             migration,
         )
+
+    def test_reminder_dismissal_migration_is_additive_and_rerunnable(self):
+        from pathlib import Path
+
+        migration_path = (
+            Path(__file__).resolve().parents[2]
+            / "database"
+            / "migrations"
+            / "002_maintenance_reminder_dismissal.sql"
+        )
+        migration = migration_path.read_text(encoding="utf-8")
+        self.assertIn("ADD COLUMN reminder_dismissed TINYINT(1) NOT NULL DEFAULT 0", migration)
+        self.assertIn("information_schema.columns", migration)
+        self.assertIn("reminder_dismissed has an incompatible definition", migration)
 
 
 if __name__ == "__main__":
