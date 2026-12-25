@@ -3,6 +3,13 @@ ROLE_MEMBER = "Member"
 ROLES = (ROLE_ADMIN, ROLE_MEMBER)
 
 ACCOUNT_STATUS_ACTIVE = "active"
+# Added by a family admin and waiting for the person to set a password from their email link.
+ACCOUNT_STATUS_INVITED = "invited"
+ACCOUNT_SETUP_TTL_DAYS = 7
+# The web app's set-password page, which the emailed link opens.
+ACCOUNT_SETUP_PATH = "/set-password"
+
+EMAIL_MAX_LENGTH = 180
 
 VERIFICATION_CODE_TTL_MINUTES = 15
 MAX_VERIFICATION_ATTEMPTS = 5

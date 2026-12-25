@@ -36,10 +36,29 @@ export const TASK_ORIGIN_OPTIONS = [
   { value: 'auto', label: 'Added automatically' },
 ];
 
+// The sort choices kept in the URL; '' is the API's default order.
+export const TASK_SORT = {
+  dueSoonest: '',
+  dueLatest: 'due_latest',
+  priority: 'priority',
+  recent: 'recent',
+};
+
 export const TASK_SORT_OPTIONS = [
-  { value: '', label: 'Sort by due date' },
-  { value: 'priority', label: 'Sort by priority' },
+  { value: TASK_SORT.dueSoonest, label: 'Due date: soonest first' },
+  { value: TASK_SORT.dueLatest, label: 'Due date: latest first' },
+  { value: TASK_SORT.priority, label: 'Priority: highest first' },
+  { value: TASK_SORT.recent, label: 'Recently added' },
 ];
+
+// The API's sort and order for each choice (backend/routes/task_routes.py SORTABLE_COLUMNS). Both due-date
+// orders keep open tasks first and undated ones last; only the dates' direction changes.
+export const TASK_SORT_QUERY = {
+  [TASK_SORT.dueSoonest]: {},
+  [TASK_SORT.dueLatest]: { sort: 'due_date', order: 'desc' },
+  [TASK_SORT.priority]: { sort: 'priority' },
+  [TASK_SORT.recent]: { sort: 'created_at', order: 'desc' },
+};
 
 export const TASK_FILTERS = {
   status: 'status',
@@ -47,10 +66,15 @@ export const TASK_FILTERS = {
   assignedTo: 'assigned_to',
   origin: 'origin',
   sort: 'sort',
+  pageSize: 'page_size',
   record: RECORD_PARAM,
 };
 
+// These reorder or split the list without narrowing it, so they don't count as filters.
+export const TASK_LAYOUT_PARAMS = [TASK_FILTERS.sort, TASK_FILTERS.pageSize];
+
 export const TASK_ACTION = {
+  view: 'view',
   add: 'add',
   edit: 'edit',
   delete: 'delete',

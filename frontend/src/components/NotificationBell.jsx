@@ -7,6 +7,7 @@ import {
   useNotifications,
   useUnreadCount,
 } from '../hooks/useNotifications';
+import { classNames } from '../utils/classNames';
 import { formatTimeAgo } from '../utils/date';
 import { BellIcon } from './Icons';
 import Alert from './ui/Alert';
@@ -39,7 +40,7 @@ function NotificationItem({ notification, onOpen }) {
     <li>
       <button
         type="button"
-        className={`notification-item ${isUnread ? 'notification-item--unread' : ''}`.trim()}
+        className={classNames('notification-item', isUnread && 'notification-item--unread')}
         onClick={() => onOpen(notification)}
       >
         <span className="notification-item-title">
@@ -94,7 +95,7 @@ function NotificationList({ status, onOpen }) {
       {notificationsQuery.hasNextPage && (
         <div className="notification-panel-footer">
           <Button
-            variant="link"
+            variant="text"
             onClick={() => notificationsQuery.fetchNextPage()}
             loading={notificationsQuery.isFetchingNextPage}
           >
@@ -160,7 +161,7 @@ export default function NotificationBell() {
             <div className="notification-panel-header">
               <h2 className="notification-panel-title">Notifications</h2>
               <Button
-                variant="link"
+                variant="text"
                 onClick={() => markAllRead.mutate()}
                 loading={markAllRead.isPending}
                 disabled={!unreadCount}

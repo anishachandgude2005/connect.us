@@ -1,21 +1,20 @@
 import { useState } from 'react';
 import Alert from '../../components/ui/Alert';
-import Button from '../../components/ui/Button';
+import FormActions from '../../components/ui/FormActions';
+import Input from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
+import Textarea from '../../components/ui/Textarea';
 import { useUpdateFamily } from '../../hooks/useFamily';
+import { useFormFields } from '../../hooks/useFormFields';
 
 export default function EditFamilyModal({ family, onClose }) {
   const updateFamily = useUpdateFamily();
-  const [form, setForm] = useState({
+  const { form, updateField } = useFormFields({
     name: family.name ?? '',
     city: family.city ?? '',
     description: family.description ?? '',
   });
   const [formError, setFormError] = useState('');
-
-  function updateField(field) {
-    return (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
-  }
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -35,57 +34,34 @@ export default function EditFamilyModal({ family, onClose }) {
     <Modal title="Update family details" onClose={onClose} busy={updateFamily.isPending}>
       <form onSubmit={handleSubmit} noValidate>
         <fieldset className="setup-fieldset" disabled={updateFamily.isPending}>
-          <div className="form-group">
-            <label className="form-label" htmlFor="family-name">
-              Family name
-            </label>
-            <input
-              id="family-name"
-              type="text"
-              className="form-input"
-              maxLength={120}
-              value={form.name}
-              onChange={updateField('name')}
-            />
-          </div>
-          <div className="form-group">
-            <label className="form-label" htmlFor="family-city">
-              City
-            </label>
-            <input
-              id="family-city"
-              type="text"
-              className="form-input"
-              maxLength={100}
-              value={form.city}
-              onChange={updateField('city')}
-            />
-          </div>
-          <div className="form-group">
-            <label className="form-label" htmlFor="family-description">
-              Household notes
-            </label>
-            <textarea
-              id="family-description"
-              rows={3}
-              className="form-textarea"
-              maxLength={255}
-              value={form.description}
-              onChange={updateField('description')}
-            />
-          </div>
+          <Input
+            id="family-name"
+            label="Family name"
+            type="text"
+            maxLength={120}
+            value={form.name}
+            onChange={updateField('name')}
+          />
+          <Input
+            id="family-city"
+            label="City"
+            type="text"
+            maxLength={100}
+            value={form.city}
+            onChange={updateField('city')}
+          />
+          <Textarea
+            id="family-description"
+            label="Household notes"
+            maxLength={255}
+            value={form.description}
+            onChange={updateField('description')}
+          />
         </fieldset>
 
         <Alert>{formError || updateFamily.error?.message}</Alert>
 
-        <div className="modal-footer">
-          <Button variant="secondary" onClick={onClose} disabled={updateFamily.isPending}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={updateFamily.isPending}>
-            Save details
-          </Button>
-        </div>
+        <FormActions onCancel={onClose} submitLabel="Save details" loading={updateFamily.isPending} />
       </form>
     </Modal>
   );

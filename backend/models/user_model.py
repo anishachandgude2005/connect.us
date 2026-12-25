@@ -1,7 +1,11 @@
+import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
 from werkzeug.security import generate_password_hash, check_password_hash
 from config.constants import (
+    ACCOUNT_SETUP_TTL_DAYS,
+    ACCOUNT_STATUS_ACTIVE,
+    ACCOUNT_STATUS_INVITED,
     MAX_VERIFICATION_ATTEMPTS,
     RESEND_COOLDOWN_SECONDS,
     VERIFICATION_CODE_TTL_MINUTES,
@@ -24,6 +28,7 @@ def serialize_user(row):
         "relation": row.get("relation") or "",
         "phone": row.get("phone") or "",
         "date_of_birth": str(row["date_of_birth"]) if row.get("date_of_birth") else "",
+        "account_status": row.get("account_status") or ACCOUNT_STATUS_ACTIVE,
     }
 
 
@@ -186,5 +191,110 @@ def update_profile(user_id, *, full_name, phone, date_of_birth, relation):
             (full_name, phone, date_of_birth, relation, user_id),
         )
         return db.fetch_one("SELECT * FROM users WHERE id = %s", (user_id,))
+    finally:
+        db.close()
+
+
+def _hash_setup_token(token):
+    return hashlib.sha256(token.encode()).hexdigest()
+
+
+def _store_setup_token(db, user_id):
+    """Replaces the user's set-password link with a new one and returns its token; only a hash is stored."""
+    token = secrets.token_urlsafe(32)
+    expires_at = datetime.now(timezone.utc) + timedelta(days=ACCOUNT_SETUP_TTL_DAYS)
+    db.execute("DELETE FROM account_setup_tokens WHERE user_id = %s", (user_id,))
+    db.execute(
+        "INSERT INTO account_setup_tokens (user_id, token_hash, expires_at) VALUES (%s, %s, %s)",
+        (user_id, _hash_setup_token(token), expires_at.strftime(STORED_DATETIME_FORMAT)),
+    )
+    return token
+
+
+def create_invited_user(full_name, email, family_id, role, relation):
+    """An account a family admin adds. The person verifies their email with a code, then sets a password from the
+    emailed link; until then the account has no usable password.
+
+    Returns the user, the link's token and the verification code.
+    """
+    code = _generate_otp()
+    db = get_db()
+    try:
+        with db.transaction():
+            user_id = db.execute(
+                """
+                INSERT INTO users (full_name, email, password_hash, is_verified, verification_code,
+                                   verification_expires_at, account_status, family_id, role, relation)
+                VALUES (%s, %s, %s, 0, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    full_name.strip(),
+                    email.strip().lower(),
+                    generate_password_hash(secrets.token_urlsafe(32)),
+                    code,
+                    _new_code_expiry(),
+                    ACCOUNT_STATUS_INVITED,
+                    family_id,
+                    role,
+                    relation,
+                ),
+            )
+            token = _store_setup_token(db, user_id)
+            user = db.fetch_one("SELECT * FROM users WHERE id = %s", (user_id,))
+        return user, token, code
+    finally:
+        db.close()
+
+
+def renew_setup_token(user_id):
+    """A fresh set-password link for an invited user; the old link stops working."""
+    db = get_db()
+    try:
+        with db.transaction():
+            return _store_setup_token(db, user_id)
+    finally:
+        db.close()
+
+
+def find_user_by_setup_token(token):
+    """The invited user a set-password link belongs to, or None when the link is unknown, used or expired."""
+    if not token:
+        return None
+    db = get_db()
+    try:
+        row = db.fetch_one(
+            """
+            SELECT u.*, t.expires_at AS setup_expires_at
+            FROM account_setup_tokens t
+            JOIN users u ON u.id = t.user_id
+            WHERE t.token_hash = %s AND u.account_status = %s
+            """,
+            (_hash_setup_token(token), ACCOUNT_STATUS_INVITED),
+        )
+    finally:
+        db.close()
+    if not row or datetime.now(timezone.utc) > _parse_stored_utc(row["setup_expires_at"]):
+        return None
+    return row
+
+
+def complete_account_setup(user_id, password):
+    """Sets the password chosen from the emailed link and activates the account. Only an invited user who has
+    already verified their email with its code is changed.
+    """
+    db = get_db()
+    try:
+        with db.transaction():
+            db.execute(
+                """
+                UPDATE users
+                SET password_hash = %s, account_status = %s,
+                    verification_code = NULL, verification_expires_at = NULL, verification_attempts = 0
+                WHERE id = %s AND account_status = %s AND is_verified = 1
+                """,
+                (generate_password_hash(password), ACCOUNT_STATUS_ACTIVE, user_id, ACCOUNT_STATUS_INVITED),
+            )
+            db.execute("DELETE FROM account_setup_tokens WHERE user_id = %s", (user_id,))
+            return db.fetch_one("SELECT * FROM users WHERE id = %s", (user_id,))
     finally:
         db.close()

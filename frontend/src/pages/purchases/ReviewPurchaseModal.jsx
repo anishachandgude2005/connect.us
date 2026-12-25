@@ -1,6 +1,7 @@
 import Alert from '../../components/ui/Alert';
 import Badge from '../../components/ui/Badge';
 import Button from '../../components/ui/Button';
+import FormActions from '../../components/ui/FormActions';
 import Modal from '../../components/ui/Modal';
 import OptionalText from '../../components/ui/OptionalText';
 import { PRIORITY_BADGE_VARIANT } from '../../constants/priority';
@@ -49,12 +50,10 @@ export default function ReviewPurchaseModal({ purchase, onClose }) {
 
       <Alert>{changeStatus.error?.message}</Alert>
 
-      <div className="modal-footer">
-        <Button variant="secondary" onClick={onClose} disabled={changeStatus.isPending}>
-          Not now
-        </Button>
+      <FormActions onCancel={onClose} cancelLabel="Not now" loading={changeStatus.isPending}>
         <Button
-          variant="danger"
+          variant="soft"
+          color="danger"
           onClick={() => decide(PURCHASE_STATUS.rejected)}
           loading={decidingStatus === PURCHASE_STATUS.rejected}
           disabled={changeStatus.isPending}
@@ -68,7 +67,7 @@ export default function ReviewPurchaseModal({ purchase, onClose }) {
         >
           Approve
         </Button>
-      </div>
+      </FormActions>
     </Modal>
   );
 }

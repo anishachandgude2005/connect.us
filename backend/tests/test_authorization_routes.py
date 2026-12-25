@@ -235,7 +235,7 @@ class AuthorizationRouteTests(unittest.TestCase):
                 "role": "Owner",
             },
         )
-        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response.status_code, 400)
 
     def test_resource_updates_stay_scoped_to_current_family(self):
         self.user["role"] = "Family admin"

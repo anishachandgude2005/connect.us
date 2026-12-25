@@ -1,8 +1,10 @@
 import { useState } from 'react';
 import Alert from '../../components/ui/Alert';
-import Button from '../../components/ui/Button';
+import FormActions from '../../components/ui/FormActions';
+import Input from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
 import { useCompleteMaintenanceRecord } from '../../hooks/useAppliances';
+import { useFormFields } from '../../hooks/useFormFields';
 import { formatDate, todayInputValue } from '../../utils/date';
 import { toCompletionForm, toCompletionPayload, validateCompletionForm } from '../../utils/appliances';
 import MaintenanceDetailsFields from './MaintenanceDetailsFields';
@@ -10,15 +12,8 @@ import MaintenanceDetailsFields from './MaintenanceDetailsFields';
 /** Records what actually happened; the fields start from what was planned. */
 export default function CompleteMaintenanceModal({ record, onClose }) {
   const completeRecord = useCompleteMaintenanceRecord();
-  const [form, setForm] = useState(() => toCompletionForm(record));
   const [formError, setFormError] = useState('');
-
-  function updateField(field) {
-    return (event) => {
-      setFormError('');
-      setForm((current) => ({ ...current, [field]: event.target.value }));
-    };
-  }
+  const { form, updateField } = useFormFields(() => toCompletionForm(record), () => setFormError(''));
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -39,32 +34,20 @@ export default function CompleteMaintenanceModal({ record, onClose }) {
           done too.
         </p>
         <fieldset className="setup-fieldset" disabled={completeRecord.isPending}>
-          <div className="form-group">
-            <label className="form-label" htmlFor="completion-date">
-              Done on
-            </label>
-            <input
-              id="completion-date"
-              type="date"
-              className="form-input"
-              max={todayInputValue()}
-              value={form.completion_date}
-              onChange={updateField('completion_date')}
-            />
-          </div>
+          <Input
+            id="completion-date"
+            label="Done on"
+            type="date"
+            max={todayInputValue()}
+            value={form.completion_date}
+            onChange={updateField('completion_date')}
+          />
           <MaintenanceDetailsFields idPrefix="completion" form={form} onFieldChange={updateField} costLabel="Cost" />
         </fieldset>
 
         <Alert>{formError || completeRecord.error?.message}</Alert>
 
-        <div className="modal-footer">
-          <Button variant="secondary" onClick={onClose} disabled={completeRecord.isPending}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={completeRecord.isPending}>
-            Mark as done
-          </Button>
-        </div>
+        <FormActions onCancel={onClose} submitLabel="Mark as done" loading={completeRecord.isPending} />
       </form>
     </Modal>
   );

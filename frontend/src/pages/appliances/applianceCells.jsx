@@ -1,5 +1,6 @@
 import Badge from '../../components/ui/Badge';
 import { EXPIRY_STATUS_BADGE_VARIANT } from '../../constants/expiry';
+import { classNames } from '../../utils/classNames';
 import { formatDate, formatRelativeDays } from '../../utils/date';
 
 /** Shared by the appliance table and the appliance page so both read the same way. */
@@ -19,7 +20,7 @@ export function renderNextMaintenance(appliance) {
   return (
     <>
       <div>{formatDate(appliance.next_maintenance_date)}</div>
-      <div className={`cell-subtitle ${isOverdue ? 'cell-subtitle--danger' : ''}`.trim()}>
+      <div className={classNames('cell-subtitle', isOverdue && 'cell-subtitle--danger')}>
         {isOverdue ? `Overdue · ${formatRelativeDays(days)}` : formatRelativeDays(days)}
       </div>
     </>

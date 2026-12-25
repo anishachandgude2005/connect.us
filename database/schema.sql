@@ -32,6 +32,19 @@ CREATE TABLE IF NOT EXISTS families (
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
+-- The set-password link emailed to someone a family admin adds (not in the ERD; requested on 25 Dec 2026).
+-- One live link per account: sending a new one replaces it. Only a SHA-256 hash of the link's token is stored.
+CREATE TABLE IF NOT EXISTS account_setup_tokens (
+    id INT AUTO_INCREMENT PRIMARY KEY,
+    user_id INT NOT NULL,
+    token_hash CHAR(64) NOT NULL,
+    expires_at DATETIME NOT NULL,
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY uq_account_setup_tokens_user (user_id),
+    UNIQUE KEY uq_account_setup_tokens_hash (token_hash),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB;
+
 -- One profile per person (ERD HAS_PROFILE 1:1). It belongs to the user, not the family,
 -- so medical details leave with a member who is removed from the family.
 CREATE TABLE IF NOT EXISTS emergency_profiles (

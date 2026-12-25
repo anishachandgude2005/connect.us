@@ -38,5 +38,9 @@ export const HIDDEN_TYPES_SEPARATOR = ',';
 
 export const WEEKDAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-// Items a day cell lists before it shows "+N more".
+// Lines a day cell holds. Past this, the last line says "+N more" instead, so every cell is the same height.
 export const DAY_CELL_MAX_ITEMS = 3;
+
+// Upcoming lists tomorrow through this many days ahead, the first few until "View all".
+export const CALENDAR_UPCOMING_DAYS = 30;
+export const UPCOMING_PREVIEW_COUNT = 5;

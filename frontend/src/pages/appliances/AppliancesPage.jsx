@@ -1,10 +1,16 @@
 import { useState } from 'react';
 import '../../styles/Modules.css';
+import { AlertCircleIcon, ClockIcon, PlusIcon, ShieldCheckIcon, WrenchIcon } from '../../components/Icons';
+import { AppliancesIllustration } from '../../components/Illustrations';
 import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
 import DataTable from '../../components/ui/DataTable';
 import ErrorState from '../../components/ui/ErrorState';
+import FilterSelect from '../../components/ui/FilterSelect';
 import ListEmptyState from '../../components/ui/ListEmptyState';
+import ModuleBanner from '../../components/ui/ModuleBanner';
 import Pagination from '../../components/ui/Pagination';
+import PanelHeader from '../../components/ui/PanelHeader';
 import SearchInput from '../../components/ui/SearchInput';
 import StatCards from '../../components/ui/StatCards';
 import {
@@ -25,10 +31,15 @@ import DeleteApplianceDialog from './DeleteApplianceDialog';
 
 // The summary counts the whole family and ignores the table's search and filters.
 const SUMMARY_CARDS = [
-  { key: 'total', label: 'Appliances' },
-  { key: 'warranty_expiring_soon', label: `Warranty ending within ${EXPIRY_WARNING_DAYS} days` },
-  { key: 'amc_expiring_soon', label: `AMC ending within ${EXPIRY_WARNING_DAYS} days` },
-  { key: 'maintenance_overdue', label: 'Overdue maintenance' },
+  { key: 'total', label: 'Appliances', icon: WrenchIcon },
+  {
+    key: 'warranty_expiring_soon',
+    label: `Warranty ending within ${EXPIRY_WARNING_DAYS} days`,
+    icon: ShieldCheckIcon,
+    tone: 'warning',
+  },
+  { key: 'amc_expiring_soon', label: `AMC ending within ${EXPIRY_WARNING_DAYS} days`, icon: ClockIcon, tone: 'warning' },
+  { key: 'maintenance_overdue', label: 'Overdue maintenance', icon: AlertCircleIcon, tone: 'danger' },
 ];
 
 const TABLE_FILTERS = [
@@ -66,46 +77,38 @@ export default function AppliancesPage() {
 
   return (
     <div className="module-page">
-      <section className="module-banner">
-        <div>
-          <div className="module-banner-eyebrow">HOME APPLIANCES</div>
-          <h2 className="module-banner-title">Appliances and maintenance</h2>
-          <p className="module-banner-sub">
-            Warranty and AMC cover for everything at home, with each appliance&apos;s service and repair history.
-          </p>
-        </div>
-        {isAdmin && (
-          <div className="module-banner-actions">
-            <Button onClick={() => setFormTarget({ appliance: null })}>Add appliance</Button>
-          </div>
-        )}
-      </section>
+      <ModuleBanner
+        icon={WrenchIcon}
+        eyebrow="HOME APPLIANCES"
+        title="Appliances and maintenance"
+        description="Warranty and AMC cover for everything at home, with each appliance’s service and repair history."
+        actions={
+          isAdmin && (
+            <Button startIcon={PlusIcon} onClick={() => setFormTarget({ appliance: null })}>
+              Add appliance
+            </Button>
+          )
+        }
+        illustration={AppliancesIllustration}
+      />
 
       <StatCards cards={SUMMARY_CARDS} values={appliancesQuery.data?.summary} isLoading={appliancesQuery.isPending} />
 
-      <section className="card table-panel">
-        <div className="table-toolbar">
-          <div>
-            <h3 className="panel-title">Appliances</h3>
-            <p className="panel-subtitle">Search by name, brand or serial number.</p>
-          </div>
+      <Card className="table-panel">
+        <PanelHeader icon={WrenchIcon} title="Appliances" subtitle="Search by name, brand or serial number.">
+          <SearchInput value={search} onSearch={setSearch} placeholder="Search appliances" label="Search appliances" />
+        </PanelHeader>
+        <div className="table-toolbar table-toolbar--filters">
           <div className="table-toolbar">
             {TABLE_FILTERS.map(({ name, label, options }) => (
-              <select
+              <FilterSelect
                 key={name}
-                className="form-select toolbar-select"
-                aria-label={label}
+                label={label}
+                options={options}
                 value={filters[name]}
-                onChange={(event) => setFilter(name, event.target.value)}
-              >
-                {options.map((option) => (
-                  <option key={option.value || 'all'} value={option.value}>
-                    {option.label}
-                  </option>
-                ))}
-              </select>
+                onChange={(value) => setFilter(name, value)}
+              />
             ))}
-            <SearchInput value={search} onSearch={setSearch} placeholder="Search appliances" label="Search appliances" />
           </div>
         </div>
 
@@ -137,7 +140,7 @@ export default function AppliancesPage() {
             />
           </>
         )}
-      </section>
+      </Card>
 
       {formTarget && <ApplianceFormModal appliance={formTarget.appliance} onClose={() => setFormTarget(null)} />}
       {deletingAppliance && (

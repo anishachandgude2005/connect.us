@@ -1,10 +1,14 @@
 import { useState } from 'react';
 import Alert from '../../components/ui/Alert';
-import Button from '../../components/ui/Button';
+import FormActions from '../../components/ui/FormActions';
+import Input from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
+import Select from '../../components/ui/Select';
+import Textarea from '../../components/ui/Textarea';
 import { PRIORITIES } from '../../constants/priority';
 import { ITEM_NAME_MAX_LENGTH } from '../../constants/purchases';
 import { NOTES_MAX_LENGTH, URL_MAX_LENGTH } from '../../constants/ui';
+import { useFormFields } from '../../hooks/useFormFields';
 import { useCreatePurchase, useUpdatePurchase } from '../../hooks/usePurchases';
 import { toPurchaseForm, toPurchasePayload, validatePurchaseForm } from '../../utils/purchases';
 
@@ -13,15 +17,8 @@ export default function PurchaseFormModal({ purchase, isAdmin, onClose }) {
   const createPurchase = useCreatePurchase();
   const updatePurchase = useUpdatePurchase();
   const savePurchase = purchase ? updatePurchase : createPurchase;
-  const [form, setForm] = useState(() => toPurchaseForm(purchase));
   const [formError, setFormError] = useState('');
-
-  function updateField(field) {
-    return (event) => {
-      setFormError('');
-      setForm((current) => ({ ...current, [field]: event.target.value }));
-    };
-  }
+  const { form, updateField } = useFormFields(() => toPurchaseForm(purchase), () => setFormError(''));
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -39,82 +36,57 @@ export default function PurchaseFormModal({ purchase, isAdmin, onClose }) {
     <Modal title={purchase ? 'Edit request' : 'New purchase request'} onClose={onClose} busy={savePurchase.isPending}>
       <form onSubmit={handleSubmit} noValidate>
         <fieldset className="setup-fieldset" disabled={savePurchase.isPending}>
-          <div className="form-group">
-            <label className="form-label" htmlFor="purchase-item-name">
-              Item
-            </label>
-            <input
-              id="purchase-item-name"
-              type="text"
-              className="form-input"
-              placeholder="e.g. Air purifier filter"
-              maxLength={ITEM_NAME_MAX_LENGTH}
-              value={form.item_name}
-              onChange={updateField('item_name')}
-            />
-          </div>
-          <div className="form-group">
-            <label className="form-label" htmlFor="purchase-product-url">
-              Product link <span className="muted-text">(optional)</span>
-            </label>
-            <input
-              id="purchase-product-url"
-              type="url"
-              className="form-input"
-              placeholder="https://…"
-              maxLength={URL_MAX_LENGTH}
-              value={form.product_url}
-              onChange={updateField('product_url')}
-            />
-          </div>
+          <Input
+            id="purchase-item-name"
+            label="Item"
+            type="text"
+            placeholder="e.g. Air purifier filter"
+            maxLength={ITEM_NAME_MAX_LENGTH}
+            value={form.item_name}
+            onChange={updateField('item_name')}
+          />
+          <Input
+            id="purchase-product-url"
+            label="Product link"
+            optional
+            type="url"
+            placeholder="https://…"
+            maxLength={URL_MAX_LENGTH}
+            value={form.product_url}
+            onChange={updateField('product_url')}
+          />
           <div className="form-grid-2">
-            <div className="form-group">
-              <label className="form-label" htmlFor="purchase-price">
-                Estimated price <span className="muted-text">(optional, ₹)</span>
-              </label>
-              <input
-                id="purchase-price"
-                type="number"
-                inputMode="decimal"
-                min="0"
-                step="0.01"
-                className="form-input"
-                value={form.estimated_price}
-                onChange={updateField('estimated_price')}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="purchase-priority">
-                Priority
-              </label>
-              <select
-                id="purchase-priority"
-                className="form-select"
-                value={form.priority}
-                onChange={updateField('priority')}
-              >
-                {PRIORITIES.map((priority) => (
-                  <option key={priority} value={priority}>
-                    {priority}
-                  </option>
-                ))}
-              </select>
-            </div>
-          </div>
-          <div className="form-group">
-            <label className="form-label" htmlFor="purchase-notes">
-              Notes <span className="muted-text">(optional)</span>
-            </label>
-            <textarea
-              id="purchase-notes"
-              rows={3}
-              className="form-textarea"
-              placeholder="Preferred brand or size, or why it's needed"
-              maxLength={NOTES_MAX_LENGTH}
-              value={form.notes}
-              onChange={updateField('notes')}
+            <Input
+              id="purchase-price"
+              label={
+                <>
+                  Estimated price <span className="muted-text">(optional, ₹)</span>
+                </>
+              }
+              type="number"
+              inputMode="decimal"
+              min="0"
+              step="0.01"
+              value={form.estimated_price}
+              onChange={updateField('estimated_price')}
+            />
+            <Select
+              id="purchase-priority"
+              label="Priority"
+              options={PRIORITIES}
+              value={form.priority}
+              onChange={updateField('priority')}
             />
           </div>
+          <Textarea
+            id="purchase-notes"
+            label="Notes"
+            optional
+            placeholder="Preferred brand or size, or why it's needed"
+            maxLength={NOTES_MAX_LENGTH}
+            value={form.notes}
+            onChange={updateField('notes')}
+          />
           {!isAdmin && (
             <p className="field-hint field-hint--section">
               You can change or delete your request until an admin reviews it.
@@ -124,14 +96,11 @@ export default function PurchaseFormModal({ purchase, isAdmin, onClose }) {
 
         <Alert>{formError || savePurchase.error?.message}</Alert>
 
-        <div className="modal-footer">
-          <Button variant="secondary" onClick={onClose} disabled={savePurchase.isPending}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={savePurchase.isPending}>
-            {purchase ? 'Save changes' : 'Send request'}
-          </Button>
-        </div>
+        <FormActions
+          onCancel={onClose}
+          submitLabel={purchase ? 'Save changes' : 'Send request'}
+          loading={savePurchase.isPending}
+        />
       </form>
     </Modal>
   );

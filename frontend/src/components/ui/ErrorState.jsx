@@ -8,7 +8,7 @@ export default function ErrorState({ title = 'Something went wrong', error, onRe
       description={error?.message || 'Please try again.'}
       action={
         onRetry && (
-          <Button variant="secondary" onClick={() => onRetry()} loading={retrying}>
+          <Button variant="outlined" color="neutral" onClick={() => onRetry()} loading={retrying}>
             Try again
           </Button>
         )

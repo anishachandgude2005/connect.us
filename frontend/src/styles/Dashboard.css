@@ -13,7 +13,7 @@
   background: linear-gradient(135deg, var(--purple-hero-start), var(--purple-hero-end));
   padding: 28px 32px;
   min-height: 172px;
-  color: #ffffff;
+  color: var(--text-on-primary);
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -270,7 +270,7 @@
 
 .stat-card:hover .stat-arrow {
   background-color: var(--purple-primary);
-  color: #ffffff;
+  color: var(--text-on-primary);
 }
 
 .secondary-stats {
@@ -341,7 +341,7 @@
   height: 40px;
   border-radius: var(--radius-tile);
   background-color: var(--purple-primary);
-  color: #ffffff;
+  color: var(--text-on-primary);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -441,32 +441,6 @@
   min-width: 0;
 }
 
-.date-pill {
-  width: 42px;
-  height: 44px;
-  border-radius: 10px;
-  background-color: var(--bg-purple-soft);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.date-pill-day {
-  font-size: 14px;
-  font-weight: 700;
-  color: var(--purple-dark);
-  line-height: 1.1;
-}
-
-.date-pill-weekday {
-  font-size: 9.5px;
-  font-weight: 600;
-  color: var(--purple-primary);
-  letter-spacing: 0.04em;
-}
-
 .activity-icon-wrap {
   width: 36px;
   height: 36px;
@@ -528,92 +502,6 @@
   color: var(--text-muted);
   white-space: nowrap;
   flex-shrink: 0;
-}
-
-/* Coming up timeline: date | rail | details | when */
-.timeline {
-  display: flex;
-  flex-direction: column;
-}
-
-.timeline-item {
-  position: relative;
-  display: grid;
-  grid-template-columns: 42px 14px minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 12px;
-  padding: 10px 0;
-}
-
-/* The separator starts after the rail, so the rail reads as one line. 80px = date + rail + two gaps. */
-.timeline-item + .timeline-item::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: 80px;
-  right: 0;
-  border-top: 1px solid var(--border-color);
-}
-
-.timeline-rail {
-  position: relative;
-  align-self: stretch;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-/* Reaches through the item's padding so neighbouring items' lines meet. */
-.timeline-rail::before {
-  content: '';
-  position: absolute;
-  left: 50%;
-  top: -10px;
-  bottom: -10px;
-  width: 2px;
-  transform: translateX(-50%);
-  background-color: var(--bg-purple-tint);
-}
-
-.timeline-item:first-child .timeline-rail::before {
-  top: 50%;
-}
-
-.timeline-item:last-child .timeline-rail::before {
-  bottom: 50%;
-}
-
-.timeline-dot {
-  position: relative;
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  border: 2px solid var(--purple-primary);
-  background-color: var(--bg-surface);
-}
-
-.timeline-item--today .timeline-dot {
-  background-color: var(--purple-primary);
-  box-shadow: 0 0 0 4px var(--bg-purple-soft);
-}
-
-.timeline-item--today .date-pill {
-  background-color: var(--purple-primary);
-}
-
-.timeline-item--today .date-pill-day,
-.timeline-item--today .date-pill-weekday {
-  color: #ffffff;
-}
-
-.timeline-when {
-  justify-self: end;
-}
-
-.timeline-when-text {
-  font-size: 12px;
-  color: var(--text-muted);
-  white-space: nowrap;
 }
 
 /* My tasks: overdue rows carry a danger bar so they stand out before the meta text is read. */
@@ -687,7 +575,7 @@
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  color: #ffffff;
+  color: var(--text-on-primary);
   transition: background-color 0.15s ease, border-color 0.15s ease;
 }
 
@@ -774,19 +662,6 @@
 
   .secondary-stat-value {
     margin-left: auto;
-  }
-
-  /* No room for the rail on a phone; the date pills carry the order. 54px = date + one gap. */
-  .timeline-item {
-    grid-template-columns: 42px minmax(0, 1fr) auto;
-  }
-
-  .timeline-rail {
-    display: none;
-  }
-
-  .timeline-item + .timeline-item::before {
-    left: 54px;
   }
 
   .card-header {

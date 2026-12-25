@@ -27,21 +27,27 @@ export function shiftMonth(monthStart, offset) {
   return new Date(monthStart.getFullYear(), monthStart.getMonth() + offset, 1);
 }
 
-/** The month's first and last day as 'YYYY-MM-DD': the range the calendar asks the API for. */
-export function monthRange(monthStart) {
-  const lastDay = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0);
-  return { from: toDateKey(monthStart), to: toDateKey(lastDay) };
+/** The month's whole weeks as 'YYYY-MM-DD': from the Sunday on or before the 1st to the Saturday on or after its last day. */
+export function monthCells(monthStart) {
+  const year = monthStart.getFullYear();
+  const monthIndex = monthStart.getMonth();
+  const leading = monthStart.getDay();
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  const cellCount = Math.ceil((leading + daysInMonth) / DAYS_PER_WEEK) * DAYS_PER_WEEK;
+  // Day numbers below 1 or past the month's end roll into the months either side.
+  return Array.from({ length: cellCount }, (_, index) => toDateKey(new Date(year, monthIndex, index + 1 - leading)));
 }
 
-/** The month's days as 'YYYY-MM-DD', with null padding so each day sits under its weekday. */
-export function monthCells(monthStart) {
-  const leading = monthStart.getDay();
-  const daysInMonth = new Date(monthStart.getFullYear(), monthStart.getMonth() + 1, 0).getDate();
-  const days = Array.from({ length: daysInMonth }, (_, index) =>
-    toDateKey(new Date(monthStart.getFullYear(), monthStart.getMonth(), index + 1))
-  );
-  const trailing = (DAYS_PER_WEEK - ((leading + daysInMonth) % DAYS_PER_WEEK)) % DAYS_PER_WEEK;
-  return [...Array(leading).fill(null), ...days, ...Array(trailing).fill(null)];
+/** The first and last day of monthCells: the range the calendar asks the API for, so the days of the months either side show their items too. */
+export function monthGridRange(monthStart) {
+  const cells = monthCells(monthStart);
+  return { from: cells[0], to: cells[cells.length - 1] };
+}
+
+/** Tomorrow through `days` days from today, as 'YYYY-MM-DD'. Today has its own card. */
+export function upcomingRange(days, today = new Date()) {
+  const dayAfter = (offset) => toDateKey(new Date(today.getFullYear(), today.getMonth(), today.getDate() + offset));
+  return { from: dayAfter(1), to: dayAfter(days) };
 }
 
 export function isInMonth(dateKey, monthStart) {

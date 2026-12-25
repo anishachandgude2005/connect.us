@@ -16,6 +16,7 @@
   --text-primary: #29243a;
   --text-secondary: #60576f;
   --text-muted: #858092;
+  --text-on-primary: #ffffff;
 
   --badge-danger-bg: #fdecec;
   --badge-danger-text: #c94a4a;
@@ -23,6 +24,10 @@
   --badge-warning-text: #b87a1e;
   --badge-purple-bg: #efeaf8;
   --badge-purple-text: #5d4196;
+  --badge-info-bg: #e8f0fa;
+  --badge-info-text: #2f6aa3;
+  --badge-success-bg: #e6f6ee;
+  --badge-success-text: #1e7a4c;
 
   --shadow-card: 0 1px 2px rgba(41, 36, 58, 0.04);
   --shadow-hover: 0 6px 16px rgba(118, 84, 181, 0.08);
@@ -30,6 +35,15 @@
   --radius-card: 16px;
   --radius-tile: 12px;
   --radius-pill: 999px;
+  --radius-control: 10px;
+  --radius-control-small: 8px;
+
+  /* Form controls and buttons (components/ui) */
+  --bg-input: #faf9fd;
+  --focus-ring: 0 0 0 3px rgba(118, 84, 181, 0.12);
+  --font-size-control-small: 12.5px;
+  --font-size-control: 13.5px;
+  --font-size-control-large: 14px;
 
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto,
     sans-serif;

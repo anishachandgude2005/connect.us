@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import Alert from '../../components/ui/Alert';
-import Button from '../../components/ui/Button';
 import FilterPills from '../../components/ui/FilterPills';
+import FormActions from '../../components/ui/FormActions';
+import Input from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
+import Select from '../../components/ui/Select';
 import { MAINTENANCE_STATUS, MAINTENANCE_TYPES } from '../../constants/appliances';
 import { useCreateMaintenanceRecord, useUpdateMaintenanceRecord } from '../../hooks/useAppliances';
+import { useFormFields } from '../../hooks/useFormFields';
 import { todayInputValue } from '../../utils/date';
 import { toMaintenanceForm, toMaintenancePayload, validateMaintenanceForm } from '../../utils/appliances';
 import MaintenanceDetailsFields from './MaintenanceDetailsFields';
@@ -27,16 +30,9 @@ export default function MaintenanceFormModal({ applianceId, record, onClose }) {
   const createRecord = useCreateMaintenanceRecord();
   const updateRecord = useUpdateMaintenanceRecord();
   const saveRecord = record ? updateRecord : createRecord;
-  const [form, setForm] = useState(() => toMaintenanceForm(record));
   const [formError, setFormError] = useState('');
+  const { form, setForm, updateField } = useFormFields(() => toMaintenanceForm(record), () => setFormError(''));
   const isScheduled = form.status === MAINTENANCE_STATUS.scheduled;
-
-  function updateField(field) {
-    return (event) => {
-      setFormError('');
-      setForm((current) => ({ ...current, [field]: event.target.value }));
-    };
-  }
 
   function handleKindChange(status) {
     setFormError('');
@@ -65,37 +61,22 @@ export default function MaintenanceFormModal({ applianceId, record, onClose }) {
             </div>
           )}
           <div className="form-grid-2">
-            <div className="form-group">
-              <label className="form-label" htmlFor="maintenance-type">
-                Type
-              </label>
-              <select
-                id="maintenance-type"
-                className="form-select"
-                value={form.maintenance_type}
-                onChange={updateField('maintenance_type')}
-              >
-                {MAINTENANCE_TYPES.map((type) => (
-                  <option key={type} value={type}>
-                    {type}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="maintenance-date">
-                {DATE_LABEL[form.status]}
-              </label>
-              <input
-                id="maintenance-date"
-                type="date"
-                className="form-input"
-                max={isScheduled ? undefined : todayInputValue()}
-                aria-describedby={isScheduled ? 'maintenance-task-hint' : undefined}
-                value={form.date}
-                onChange={updateField('date')}
-              />
-            </div>
+            <Select
+              id="maintenance-type"
+              label="Type"
+              options={MAINTENANCE_TYPES}
+              value={form.maintenance_type}
+              onChange={updateField('maintenance_type')}
+            />
+            <Input
+              id="maintenance-date"
+              label={DATE_LABEL[form.status]}
+              type="date"
+              max={isScheduled ? undefined : todayInputValue()}
+              aria-describedby={isScheduled ? 'maintenance-task-hint' : undefined}
+              value={form.date}
+              onChange={updateField('date')}
+            />
           </div>
           {isScheduled && (
             <p id="maintenance-task-hint" className="field-hint field-hint--section">
@@ -112,14 +93,11 @@ export default function MaintenanceFormModal({ applianceId, record, onClose }) {
 
         <Alert>{formError || saveRecord.error?.message}</Alert>
 
-        <div className="modal-footer">
-          <Button variant="secondary" onClick={onClose} disabled={saveRecord.isPending}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={saveRecord.isPending}>
-            {record ? 'Save changes' : 'Add maintenance'}
-          </Button>
-        </div>
+        <FormActions
+          onCancel={onClose}
+          submitLabel={record ? 'Save changes' : 'Add maintenance'}
+          loading={saveRecord.isPending}
+        />
       </form>
     </Modal>
   );

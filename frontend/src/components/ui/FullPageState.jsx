@@ -7,7 +7,7 @@ export default function FullPageState({ message, error, onRetry, retrying = fals
       {!error && <span className="spinner spinner--large" aria-hidden="true" />}
       <p>{error ? error.message || 'We could not load your account.' : message}</p>
       {error && onRetry && (
-        <Button variant="secondary" onClick={() => onRetry()} loading={retrying}>
+        <Button variant="outlined" color="neutral" onClick={() => onRetry()} loading={retrying}>
           Try again
         </Button>
       )}

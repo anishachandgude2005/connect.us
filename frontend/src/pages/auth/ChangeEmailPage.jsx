@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router';
 import AuthShell from '../../components/layout/AuthShell';
 import Alert from '../../components/ui/Alert';
 import Button from '../../components/ui/Button';
+import Input from '../../components/ui/Input';
 import { ROUTES } from '../../constants/routes';
 import { useChangeEmail } from '../../hooks/useAuth';
 import { useSession } from '../../hooks/useSession';
@@ -31,9 +32,9 @@ export default function ChangeEmailPage() {
       centered
       showFooter={false}
       actions={
-        <Link to={ROUTES.verifyEmail} className="text-link">
+        <Button as={Link} to={ROUTES.verifyEmail} variant="text">
           Back to verification
-        </Link>
+        </Button>
       }
     >
       <main className="center-page-wrap">
@@ -52,22 +53,17 @@ export default function ChangeEmailPage() {
               <p className="readonly-field">{user?.full_name}</p>
             </div>
 
-            <div className="form-group">
-              <label className="form-label" htmlFor="change-email">
-                Email address
-              </label>
-              <input
-                id="change-email"
-                type="email"
-                autoComplete="email"
-                className="form-input"
-                placeholder="you@example.com"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </div>
+            <Input
+              id="change-email"
+              label="Email address"
+              type="email"
+              autoComplete="email"
+              placeholder="you@example.com"
+              value={email}
+              onChange={(event) => setEmail(event.target.value)}
+            />
 
-            <Button type="submit" variant="darkFull" loading={changeEmail.isPending}>
+            <Button type="submit" size="large" fullWidth loading={changeEmail.isPending}>
               {changeEmail.isPending ? 'Updating email…' : 'Update email and resend code'}
             </Button>
           </form>

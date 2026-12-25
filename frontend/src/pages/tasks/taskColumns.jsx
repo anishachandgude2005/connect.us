@@ -1,73 +1,39 @@
 import Badge from '../../components/ui/Badge';
+import RecordCell from '../../components/ui/RecordCell';
 import { PRIORITY_BADGE_VARIANT } from '../../constants/priority';
-import { TASK_STATUS_BADGE_VARIANT } from '../../constants/tasks';
-import { formatDate, formatRelativeDays, formatTimestamp } from '../../utils/date';
+import { TASK_ACTION, TASK_STATUS_BADGE_VARIANT } from '../../constants/tasks';
+import TaskAssignee from './TaskAssignee';
+import TaskDueDate from './TaskDueDate';
+import TaskIcon from './TaskIcon';
 import TaskLink from './TaskLink';
 import TaskRowActions from './TaskRowActions';
 import TaskStatusSelect from './TaskStatusSelect';
-
-function addedByText(task) {
-  if (task.is_auto_generated) return 'Added automatically';
-  return task.created_by_name ? `Added by ${task.created_by_name}` : '';
-}
-
-function renderDue(task) {
-  const dueDate = task.due_date ? (
-    <div>{formatDate(task.due_date)}</div>
-  ) : (
-    <span className="muted-text">No due date</span>
-  );
-  if (task.completed_at) {
-    return (
-      <>
-        {dueDate}
-        <div className="cell-subtitle">
-          Done {formatTimestamp(task.completed_at)}
-          {task.completed_by_name && ` by ${task.completed_by_name}`}
-        </div>
-      </>
-    );
-  }
-  if (!task.due_date) return dueDate;
-  const relativeDays = formatRelativeDays(task.days_until_due);
-  return (
-    <>
-      {dueDate}
-      <div className={`cell-subtitle ${task.is_overdue ? 'cell-subtitle--danger' : ''}`.trim()}>
-        {task.is_overdue ? `Overdue · ${relativeDays}` : relativeDays}
-      </div>
-    </>
-  );
-}
 
 /** `context`: { onAction(action, task), onStatusChange(task, status) }. */
 export const TASK_COLUMNS = [
   {
     key: 'task',
     header: 'Task',
-    render: (task) => (
-      <>
-        <div className="cell-title">{task.title}</div>
+    render: (task, context) => (
+      <RecordCell media={<TaskIcon task={task} />}>
+        <button
+          type="button"
+          className="cell-title task-title-button"
+          onClick={() => context.onAction(TASK_ACTION.view, task)}
+        >
+          {task.title}
+        </button>
         {task.description && (
           <div className="cell-subtitle cell-subtitle--truncate" title={task.description}>
             {task.description}
           </div>
         )}
         <TaskLink record={task.linked_record} />
-      </>
+      </RecordCell>
     ),
   },
-  {
-    key: 'assignee',
-    header: 'Assigned to',
-    render: (task) => (
-      <>
-        <div>{task.assigned_name}</div>
-        <div className="cell-subtitle">{addedByText(task)}</div>
-      </>
-    ),
-  },
-  { key: 'due', header: 'Due', render: renderDue },
+  { key: 'assignee', header: 'Assigned to', render: (task) => <TaskAssignee task={task} /> },
+  { key: 'due', header: 'Due date', render: (task) => <TaskDueDate task={task} /> },
   {
     key: 'priority',
     header: 'Priority',

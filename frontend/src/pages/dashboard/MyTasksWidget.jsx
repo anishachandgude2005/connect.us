@@ -6,6 +6,7 @@ import { PRIORITY_BADGE_VARIANT } from '../../constants/priority';
 import { ROUTES, listPath, taskPath } from '../../constants/routes';
 import { TASK_FILTERS, TASK_STATUS, TASK_STATUS_OPEN } from '../../constants/tasks';
 import { useChangeTaskStatus } from '../../hooks/useTasks';
+import { classNames } from '../../utils/classNames';
 import { formatDate, formatRelativeDays } from '../../utils/date';
 import { isFamilyAdmin } from '../../utils/session';
 import DashboardWidget from './DashboardWidget';
@@ -46,7 +47,7 @@ export default function MyTasksWidget({ query, user }) {
         {tasks.map((task) => {
           const isCompleting = task.id === completingId;
           return (
-            <li key={task.id} className={`list-row ${task.is_overdue ? 'list-row--overdue' : ''}`.trim()}>
+            <li key={task.id} className={classNames('list-row', task.is_overdue && 'list-row--overdue')}>
               <span className="list-row-left">
                 <label className="task-check">
                   <input
@@ -57,18 +58,18 @@ export default function MyTasksWidget({ query, user }) {
                     onChange={() => changeStatus.mutate({ id: task.id, status: TASK_STATUS.completed })}
                     aria-label={`Mark "${task.title}" complete`}
                   />
-                  <span className={`task-checkbox ${isCompleting ? 'task-checkbox--checked' : ''}`.trim()} aria-hidden="true">
+                  <span className={classNames('task-checkbox', isCompleting && 'task-checkbox--checked')} aria-hidden="true">
                     {isCompleting && <CheckIcon size={11} />}
                   </span>
                 </label>
                 <span className="list-row-text">
                   <Link
                     to={taskPath(task.id)}
-                    className={`list-row-title list-row-link ${isCompleting ? 'list-row-title--done' : ''}`.trim()}
+                    className={classNames('list-row-title list-row-link', isCompleting && 'list-row-title--done')}
                   >
                     {task.title}
                   </Link>
-                  <span className={`list-row-meta ${task.is_overdue ? 'list-row-meta--danger' : ''}`.trim()}>
+                  <span className={classNames('list-row-meta', task.is_overdue && 'list-row-meta--danger')}>
                     {dueText(task)}
                   </span>
                 </span>

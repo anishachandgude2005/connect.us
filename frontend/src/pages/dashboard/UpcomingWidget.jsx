@@ -2,39 +2,24 @@ import { Link } from 'react-router';
 import { CALENDAR_ITEM_VIEW } from '../../components/calendarItemViews';
 import { CalendarIcon } from '../../components/Icons';
 import Badge from '../../components/ui/Badge';
+import { Timeline, TimelineItem } from '../../components/ui/Timeline';
 import { DASHBOARD_UPCOMING_DAYS } from '../../constants/dashboard';
 import { ROUTES, calendarDayPath } from '../../constants/routes';
 import { calendarItemKey } from '../../utils/calendar';
-import { daysFromToday, formatRelativeDays, parseDateOnly } from '../../utils/date';
+import { daysFromToday, formatRelativeDays } from '../../utils/date';
 import DashboardWidget from './DashboardWidget';
-
-const WEEKDAY_FORMAT = { weekday: 'short' };
 
 function UpcomingItem({ item }) {
   const view = CALENDAR_ITEM_VIEW[item.type];
-  const day = parseDateOnly(item.date);
   const daysAway = daysFromToday(item.date);
-  const isToday = daysAway === 0;
   return (
-    <li className={`timeline-item ${isToday ? 'timeline-item--today' : ''}`.trim()}>
-      <span className="date-pill" aria-hidden="true">
-        <span className="date-pill-day">{day?.getDate()}</span>
-        <span className="date-pill-weekday">{day?.toLocaleDateString('en-IN', WEEKDAY_FORMAT)}</span>
-      </span>
-      <span className="timeline-rail" aria-hidden="true">
-        <span className="timeline-dot" />
-      </span>
-      <span className="list-row-text timeline-body">
-        {/* Events have no page of their own; they open their day on the calendar. */}
-        <Link to={view?.path?.(item) ?? calendarDayPath(item.date)} className="list-row-title list-row-link">
-          {item.title}
-        </Link>
-        <span className="list-row-meta">{view?.describe(item)}</span>
-      </span>
-      <span className="timeline-when">
-        {isToday ? <Badge>Today</Badge> : <span className="timeline-when-text">{formatRelativeDays(daysAway)}</span>}
-      </span>
-    </li>
+    <TimelineItem date={item.date} aside={daysAway === 0 ? <Badge>Today</Badge> : formatRelativeDays(daysAway)}>
+      {/* Events have no page of their own; they open their day on the calendar. */}
+      <Link to={view?.path?.(item) ?? calendarDayPath(item.date)} className="list-row-title list-row-link">
+        {item.title}
+      </Link>
+      <span className="list-row-meta">{view?.describe(item)}</span>
+    </TimelineItem>
   );
 }
 
@@ -57,11 +42,11 @@ export default function UpcomingWidget({ query }) {
       }}
       footer={hasMore && `Showing the next ${items.length} of ${upcoming.total}. The calendar has the rest.`}
     >
-      <ol className="timeline">
+      <Timeline>
         {items.map((item) => (
           <UpcomingItem key={calendarItemKey(item)} item={item} />
         ))}
-      </ol>
+      </Timeline>
     </DashboardWidget>
   );
 }

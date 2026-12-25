@@ -2,6 +2,7 @@ import { Link } from 'react-router';
 import '../styles/Auth.css';
 import { BrandLogoIcon } from '../components/Icons';
 import { FamilyHeroIllustration } from '../components/Illustrations';
+import Button from '../components/ui/Button';
 import { ROUTES } from '../constants/routes';
 
 const TOOLKIT_CARDS = [
@@ -64,12 +65,12 @@ export default function LandingPage() {
           <a href="#features" className="public-nav-link">
             Features
           </a>
-          <Link to={ROUTES.login} className="public-nav-btn-outline">
-              Login
-            </Link>
-          <Link to={ROUTES.signup} className="public-nav-btn-solid">
-              Get Started
-            </Link>
+          <Button as={Link} to={ROUTES.login} variant="outlined" color="neutral">
+            Login
+          </Button>
+          <Button as={Link} to={ROUTES.signup}>
+            Get Started
+          </Button>
         </nav>
       </header>
 
@@ -86,12 +87,12 @@ export default function LandingPage() {
             so everyone knows what&apos;s happening and what needs doing.
           </p>
           <div className="landing-cta-row">
-            <Link to={ROUTES.signup} className="public-nav-btn-solid">
+            <Button as={Link} to={ROUTES.signup}>
               Get Started
-            </Link>
-            <Link to={ROUTES.login} className="public-nav-btn-outline">
+            </Button>
+            <Button as={Link} to={ROUTES.login} variant="outlined" color="neutral">
               Login
-            </Link>
+            </Button>
           </div>
         </div>
 
@@ -139,9 +140,9 @@ export default function LandingPage() {
                 ready.
               </p>
             </div>
-            <Link to={ROUTES.signup} className="btn-white">
+            <Button as={Link} to={ROUTES.signup} color="inverse">
               Get Started
-            </Link>
+            </Button>
           </div>
         </div>
       </section>

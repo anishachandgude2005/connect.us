@@ -1,11 +1,17 @@
 import { useState } from 'react';
 import '../../styles/Modules.css';
+import { CircleCheckIcon, ClockIcon, PlusIcon, ShoppingBagIcon, XIcon } from '../../components/Icons';
+import { PurchasesIllustration } from '../../components/Illustrations';
 import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
 import DataTable from '../../components/ui/DataTable';
 import ErrorState from '../../components/ui/ErrorState';
 import FilterPills from '../../components/ui/FilterPills';
+import FilterSelect from '../../components/ui/FilterSelect';
 import ListEmptyState from '../../components/ui/ListEmptyState';
+import ModuleBanner from '../../components/ui/ModuleBanner';
 import Pagination from '../../components/ui/Pagination';
+import PanelHeader from '../../components/ui/PanelHeader';
 import SearchInput from '../../components/ui/SearchInput';
 import SingleRecordNotice from '../../components/ui/SingleRecordNotice';
 import StatCards from '../../components/ui/StatCards';
@@ -14,6 +20,7 @@ import {
   PURCHASE_ACTION,
   PURCHASE_FILTERS,
   PURCHASE_STATUS,
+  PURCHASE_STATUS_BADGE_VARIANT,
   PURCHASE_STATUS_FILTER_OPTIONS,
 } from '../../constants/purchases';
 import { DEFAULT_PAGE_SIZE } from '../../constants/ui';
@@ -26,12 +33,18 @@ import PurchaseFormModal from './PurchaseFormModal';
 import ReviewPurchaseModal from './ReviewPurchaseModal';
 import { PURCHASE_COLUMNS } from './purchaseColumns';
 
-// The counts cover the whole family and ignore the table's search and filters.
+// The counts cover the whole family and ignore the table's search and filters. Each card's tone
+// matches its status badge in the table.
 const SUMMARY_CARDS = [
-  { key: PURCHASE_STATUS.pending, label: 'Waiting for review' },
-  { key: PURCHASE_STATUS.approved, label: 'Approved, not bought yet' },
-  { key: PURCHASE_STATUS.bought, label: 'Bought' },
-  { key: PURCHASE_STATUS.rejected, label: 'Rejected' },
+  { key: PURCHASE_STATUS.pending, label: 'Waiting for review', icon: ClockIcon },
+  { key: PURCHASE_STATUS.approved, label: 'Approved, not bought yet', icon: CircleCheckIcon },
+  { key: PURCHASE_STATUS.bought, label: 'Bought', icon: ShoppingBagIcon },
+  { key: PURCHASE_STATUS.rejected, label: 'Rejected', icon: XIcon },
+].map((card) => ({ ...card, tone: PURCHASE_STATUS_BADGE_VARIANT[card.key] }));
+
+const PRIORITY_FILTER_OPTIONS = [
+  { value: '', label: 'Any priority' },
+  ...PRIORITIES.map((priority) => ({ value: priority, label: priority })),
 ];
 
 const FORM_ACTIONS = [PURCHASE_ACTION.add, PURCHASE_ACTION.edit];
@@ -66,29 +79,25 @@ export default function PurchasesPage() {
 
   return (
     <div className="module-page">
-      <section className="module-banner">
-        <div>
-          <div className="module-banner-eyebrow">PURCHASE REQUESTS</div>
-          <h2 className="module-banner-title">Things to buy</h2>
-          <p className="module-banner-sub">
-            Anyone can ask for something the family needs. An admin approves or rejects it, then marks it bought.
-          </p>
-        </div>
-        <div className="module-banner-actions">
-          <Button onClick={() => setDialog({ action: PURCHASE_ACTION.add, purchase: null })}>New request</Button>
-        </div>
-      </section>
+      <ModuleBanner
+        icon={ShoppingBagIcon}
+        eyebrow="PURCHASE REQUESTS"
+        title="Things to buy"
+        description="Anyone can ask for something the family needs. An admin approves or rejects it, then marks it bought."
+        actions={
+          <Button startIcon={PlusIcon} onClick={() => setDialog({ action: PURCHASE_ACTION.add, purchase: null })}>
+            New request
+          </Button>
+        }
+        illustration={PurchasesIllustration}
+      />
 
       <StatCards cards={SUMMARY_CARDS} values={purchasesQuery.data?.summary} isLoading={purchasesQuery.isPending} />
 
-      <section className="card table-panel">
-        <div className="table-toolbar">
-          <div>
-            <h3 className="panel-title">Requests</h3>
-            <p className="panel-subtitle">Newest first. Search by item or notes.</p>
-          </div>
+      <Card className="table-panel">
+        <PanelHeader icon={ShoppingBagIcon} title="Requests" subtitle="Newest first. Search by item or notes.">
           <SearchInput value={search} onSearch={setSearch} placeholder="Search requests" label="Search requests" />
-        </div>
+        </PanelHeader>
         <div className="table-toolbar table-toolbar--filters">
           <FilterPills
             label="Filter by status"
@@ -96,19 +105,12 @@ export default function PurchasesPage() {
             value={filters[PURCHASE_FILTERS.status]}
             onChange={(status) => setFilter(PURCHASE_FILTERS.status, status)}
           />
-          <select
-            className="form-select toolbar-select"
-            aria-label="Filter by priority"
+          <FilterSelect
+            label="Filter by priority"
+            options={PRIORITY_FILTER_OPTIONS}
             value={filters[PURCHASE_FILTERS.priority]}
-            onChange={(event) => setFilter(PURCHASE_FILTERS.priority, event.target.value)}
-          >
-            <option value="">Any priority</option>
-            {PRIORITIES.map((priority) => (
-              <option key={priority} value={priority}>
-                {priority}
-              </option>
-            ))}
-          </select>
+            onChange={(priority) => setFilter(PURCHASE_FILTERS.priority, priority)}
+          />
         </div>
 
         {filters[PURCHASE_FILTERS.record] && (
@@ -148,7 +150,7 @@ export default function PurchasesPage() {
             />
           </>
         )}
-      </section>
+      </Card>
 
       {FORM_ACTIONS.includes(dialog?.action) && (
         <PurchaseFormModal purchase={dialog.purchase} isAdmin={isAdmin} onClose={closeDialog} />

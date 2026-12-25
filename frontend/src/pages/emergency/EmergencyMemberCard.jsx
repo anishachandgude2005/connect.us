@@ -1,3 +1,4 @@
+import Avatar from '../../components/ui/Avatar';
 import Badge from '../../components/ui/Badge';
 import { formatTimestamp } from '../../utils/date';
 import { toTelHref } from '../../utils/format';
@@ -8,11 +9,14 @@ export default function EmergencyMemberCard({ member, isCurrentUser }) {
   return (
     <article className="item-card">
       <div className="item-card-head">
-        <div>
-          <h3 className="item-card-title">
-            {member.full_name} {isCurrentUser && <Badge variant="purple">You</Badge>}
-          </h3>
-          {member.relation && <div className="item-card-sub">{member.relation}</div>}
+        <div className="item-card-person">
+          <Avatar name={member.full_name} />
+          <div>
+            <h3 className="item-card-title">
+              {member.full_name} {isCurrentUser && <Badge variant="purple">You</Badge>}
+            </h3>
+            {member.relation && <div className="item-card-sub">{member.relation}</div>}
+          </div>
         </div>
         {member.has_profile ? (
           <span className="blood-badge" title="Blood group">{member.blood_group}</span>

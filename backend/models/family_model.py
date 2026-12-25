@@ -1,6 +1,6 @@
 import secrets
 import string
-from config.constants import ROLE_ADMIN, ROLE_MEMBER
+from config.constants import ACCOUNT_STATUS_ACTIVE, ACCOUNT_STATUS_INVITED, ROLE_ADMIN, ROLE_MEMBER
 from config.db import get_db
 from config.pagination import fetch_page, search_filter
 from models.user_model import serialize_user
@@ -9,6 +9,12 @@ JOINED = "joined"
 FAMILY_NOT_FOUND = "family_not_found"
 EMAIL_NOT_VERIFIED = "email_not_verified"
 ALREADY_IN_FAMILY = "already_in_family"
+
+MEMBER_REMOVED = "removed"
+MEMBER_NOT_FOUND = "not_found"
+LAST_ADMIN = "last_admin"
+INVITE_CANCELLED = "invite_cancelled"
+INVITED_HAS_TASKS = "invited_has_tasks"
 
 MEMBER_SEARCH_COLUMNS = ("full_name", "email", "relation", "phone")
 
@@ -168,27 +174,38 @@ def update_family_member(family_id, member_id, role, relation):
 
 
 def remove_family_member(family_id, member_id):
+    """Takes a member out of the family; their account stays. Someone who never set up their account was only
+    invited, so removing them cancels the invitation and deletes the account, unless tasks are still assigned to them.
+    """
     db = get_db()
     try:
         with db.transaction():
             member = db.fetch_one(
-                "SELECT id, role FROM users WHERE id = %s AND family_id = %s",
+                "SELECT id, role, account_status FROM users WHERE id = %s AND family_id = %s",
                 (member_id, family_id),
             )
             if not member:
-                return "not_found"
+                return MEMBER_NOT_FOUND
+
+            if member["account_status"] == ACCOUNT_STATUS_INVITED:
+                assigned = db.fetch_one("SELECT COUNT(*) AS count FROM tasks WHERE assigned_to = %s", (member_id,))
+                if assigned["count"]:
+                    return INVITED_HAS_TASKS
+                db.execute("DELETE FROM users WHERE id = %s AND family_id = %s", (member_id, family_id))
+                return INVITE_CANCELLED
 
             if member["role"] == ROLE_ADMIN:
+                # An invited admin can't manage anything yet, so only active admins keep the family running.
                 admins = db.fetch_one(
                     """
                     SELECT COUNT(*) AS count
                     FROM users
-                    WHERE family_id = %s AND role = %s
+                    WHERE family_id = %s AND role = %s AND account_status = %s
                     """,
-                    (family_id, ROLE_ADMIN),
+                    (family_id, ROLE_ADMIN, ACCOUNT_STATUS_ACTIVE),
                 )
                 if admins["count"] <= 1:
-                    return "last_admin"
+                    return LAST_ADMIN
 
             db.execute(
                 """
@@ -203,6 +220,51 @@ def remove_family_member(family_id, member_id):
             )
             if not removed:
                 raise RuntimeError("Could not remove the member from the family.")
-            return "removed"
+            return MEMBER_REMOVED
+    finally:
+        db.close()
+
+
+def can_delete_family(user, family):
+    """Only the family's creator or one of its admins may delete it, and only while they belong to it."""
+    return user.get("family_id") == family["id"] and (
+        user["id"] == family["created_by"] or user.get("role") == ROLE_ADMIN
+    )
+
+
+# Cleared by family_id once the tasks and visits that point at them are gone.
+FAMILY_RECORD_TABLES = ("appliances", "documents", "purchase_requests", "events")
+
+
+def delete_family(family_id):
+    """Deletes the family and everything recorded in it. Members keep their accounts, medical details and
+    emergency contacts, and go back to creating or joining a family. Invited people who never set up their
+    account are deleted with it. Explicit deletes, because the SQLite schema has no family foreign keys.
+    """
+    db = get_db()
+    try:
+        with db.transaction():
+            # Every notification is about a family record, so none would still lead anywhere.
+            db.execute(
+                "DELETE FROM notifications WHERE user_id IN (SELECT id FROM users WHERE family_id = %s)",
+                (family_id,),
+            )
+            db.execute(
+                "DELETE FROM email_logs WHERE task_id IN (SELECT id FROM tasks WHERE family_id = %s)",
+                (family_id,),
+            )
+            db.execute("DELETE FROM tasks WHERE family_id = %s", (family_id,))
+            db.execute(
+                "DELETE FROM maintenance_records WHERE appliance_id IN (SELECT id FROM appliances WHERE family_id = %s)",
+                (family_id,),
+            )
+            for table in FAMILY_RECORD_TABLES:
+                db.execute(f"DELETE FROM {table} WHERE family_id = %s", (family_id,))
+            db.execute(
+                "DELETE FROM users WHERE family_id = %s AND account_status = %s",
+                (family_id, ACCOUNT_STATUS_INVITED),
+            )
+            db.execute("UPDATE users SET family_id = NULL, role = %s WHERE family_id = %s", (ROLE_MEMBER, family_id))
+            db.execute("DELETE FROM families WHERE id = %s", (family_id,))
     finally:
         db.close()

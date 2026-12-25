@@ -1,15 +1,15 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { QUERY_KEYS } from '../constants/queryKeys';
 import { invalidateDatedRecords } from '../queryClient';
-import { DEFAULT_PAGE_SIZE } from '../constants/ui';
 import { changeTaskStatus, createTask, deleteTask, fetchTasks, updateTask } from '../services/tasks';
-import { withTaskStatus } from '../utils/tasks';
+import { toTaskListQuery, withTaskStatus } from '../utils/tasks';
 
-/** `filters`: { status, priority, assigned_to, origin, sort }, named as the API expects them. */
+/** `filters`: the list's URL params, keyed by TASK_FILTERS; toTaskListQuery turns them into the API's. */
 export function useTasks({ page, search, filters }) {
+  const params = toTaskListQuery({ page, search, filters });
   return useQuery({
-    queryKey: [...QUERY_KEYS.taskList, { page, search, ...filters }],
-    queryFn: () => fetchTasks({ page, page_size: DEFAULT_PAGE_SIZE, search, ...filters }),
+    queryKey: [...QUERY_KEYS.taskList, params],
+    queryFn: () => fetchTasks(params),
     placeholderData: keepPreviousData,
   });
 }

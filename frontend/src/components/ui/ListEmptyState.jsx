@@ -10,7 +10,7 @@ export default function ListEmptyState({ page, hasFilters, onFirstPage, empty, n
     return (
       <EmptyState
         title="This page is empty"
-        action={<Button variant="secondary" onClick={onFirstPage}>Go to first page</Button>}
+        action={<Button variant="outlined" color="neutral" onClick={onFirstPage}>Go to first page</Button>}
       />
     );
   }

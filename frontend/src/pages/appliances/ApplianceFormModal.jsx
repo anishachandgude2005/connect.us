@@ -1,7 +1,9 @@
 import { useState } from 'react';
 import Alert from '../../components/ui/Alert';
-import Button from '../../components/ui/Button';
+import FormActions from '../../components/ui/FormActions';
+import Input from '../../components/ui/Input';
 import Modal from '../../components/ui/Modal';
+import Textarea from '../../components/ui/Textarea';
 import {
   APPLIANCE_NAME_MAX_LENGTH,
   BRAND_MODEL_MAX_LENGTH,
@@ -9,6 +11,7 @@ import {
 } from '../../constants/appliances';
 import { NOTES_MAX_LENGTH } from '../../constants/ui';
 import { useCreateAppliance, useUpdateAppliance } from '../../hooks/useAppliances';
+import { useFormFields } from '../../hooks/useFormFields';
 import { todayInputValue } from '../../utils/date';
 import { toApplianceForm, toAppliancePayload, validateApplianceForm } from '../../utils/appliances';
 
@@ -17,15 +20,8 @@ export default function ApplianceFormModal({ appliance, onClose }) {
   const createAppliance = useCreateAppliance();
   const updateAppliance = useUpdateAppliance();
   const saveAppliance = appliance ? updateAppliance : createAppliance;
-  const [form, setForm] = useState(() => toApplianceForm(appliance));
   const [formError, setFormError] = useState('');
-
-  function updateField(field) {
-    return (event) => {
-      setFormError('');
-      setForm((current) => ({ ...current, [field]: event.target.value }));
-    };
-  }
+  const { form, updateField } = useFormFields(() => toApplianceForm(appliance), () => setFormError(''));
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -43,126 +39,89 @@ export default function ApplianceFormModal({ appliance, onClose }) {
     <Modal title={appliance ? 'Edit appliance' : 'Add appliance'} onClose={onClose} busy={saveAppliance.isPending}>
       <form onSubmit={handleSubmit} noValidate>
         <fieldset className="setup-fieldset" disabled={saveAppliance.isPending}>
-          <div className="form-group">
-            <label className="form-label" htmlFor="appliance-name">
-              Name
-            </label>
-            <input
-              id="appliance-name"
-              type="text"
-              className="form-input"
-              placeholder="e.g. Kitchen refrigerator"
-              maxLength={APPLIANCE_NAME_MAX_LENGTH}
-              value={form.name}
-              onChange={updateField('name')}
-            />
-          </div>
+          <Input
+            id="appliance-name"
+            label="Name"
+            type="text"
+            placeholder="e.g. Kitchen refrigerator"
+            maxLength={APPLIANCE_NAME_MAX_LENGTH}
+            value={form.name}
+            onChange={updateField('name')}
+          />
           <div className="form-grid-2">
-            <div className="form-group">
-              <label className="form-label" htmlFor="appliance-brand">
-                Brand and model <span className="muted-text">(optional)</span>
-              </label>
-              <input
-                id="appliance-brand"
-                type="text"
-                className="form-input"
-                placeholder="e.g. LG GL-T292"
-                maxLength={BRAND_MODEL_MAX_LENGTH}
-                value={form.brand_model}
-                onChange={updateField('brand_model')}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="appliance-serial">
-                Serial number <span className="muted-text">(optional)</span>
-              </label>
-              <input
-                id="appliance-serial"
-                type="text"
-                className="form-input"
-                maxLength={SERIAL_NUMBER_MAX_LENGTH}
-                value={form.serial_number}
-                onChange={updateField('serial_number')}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="appliance-purchase-date">
-                Purchase date <span className="muted-text">(optional)</span>
-              </label>
-              <input
-                id="appliance-purchase-date"
-                type="date"
-                className="form-input"
-                max={todayInputValue()}
-                value={form.purchase_date}
-                onChange={updateField('purchase_date')}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="appliance-warranty-end">
-                Warranty ends <span className="muted-text">(optional)</span>
-              </label>
-              <input
-                id="appliance-warranty-end"
-                type="date"
-                className="form-input"
-                min={form.purchase_date || undefined}
-                value={form.warranty_end_date}
-                onChange={updateField('warranty_end_date')}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="appliance-amc-start">
-                AMC starts <span className="muted-text">(optional)</span>
-              </label>
-              <input
-                id="appliance-amc-start"
-                type="date"
-                className="form-input"
-                value={form.amc_start_date}
-                onChange={updateField('amc_start_date')}
-              />
-            </div>
-            <div className="form-group">
-              <label className="form-label" htmlFor="appliance-amc-end">
-                AMC ends <span className="muted-text">(optional)</span>
-              </label>
-              <input
-                id="appliance-amc-end"
-                type="date"
-                className="form-input"
-                min={form.amc_start_date || undefined}
-                value={form.amc_end_date}
-                onChange={updateField('amc_end_date')}
-              />
-            </div>
-          </div>
-          <div className="form-group">
-            <label className="form-label" htmlFor="appliance-notes">
-              Notes <span className="muted-text">(optional)</span>
-            </label>
-            <textarea
-              id="appliance-notes"
-              rows={3}
-              className="form-textarea"
-              placeholder="e.g. Warranty card is in the kitchen drawer"
-              maxLength={NOTES_MAX_LENGTH}
-              value={form.notes}
-              onChange={updateField('notes')}
+            <Input
+              id="appliance-brand"
+              label="Brand and model"
+              optional
+              type="text"
+              placeholder="e.g. LG GL-T292"
+              maxLength={BRAND_MODEL_MAX_LENGTH}
+              value={form.brand_model}
+              onChange={updateField('brand_model')}
+            />
+            <Input
+              id="appliance-serial"
+              label="Serial number"
+              optional
+              type="text"
+              maxLength={SERIAL_NUMBER_MAX_LENGTH}
+              value={form.serial_number}
+              onChange={updateField('serial_number')}
+            />
+            <Input
+              id="appliance-purchase-date"
+              label="Purchase date"
+              optional
+              type="date"
+              max={todayInputValue()}
+              value={form.purchase_date}
+              onChange={updateField('purchase_date')}
+            />
+            <Input
+              id="appliance-warranty-end"
+              label="Warranty ends"
+              optional
+              type="date"
+              min={form.purchase_date || undefined}
+              value={form.warranty_end_date}
+              onChange={updateField('warranty_end_date')}
+            />
+            <Input
+              id="appliance-amc-start"
+              label="AMC starts"
+              optional
+              type="date"
+              value={form.amc_start_date}
+              onChange={updateField('amc_start_date')}
+            />
+            <Input
+              id="appliance-amc-end"
+              label="AMC ends"
+              optional
+              type="date"
+              min={form.amc_start_date || undefined}
+              value={form.amc_end_date}
+              onChange={updateField('amc_end_date')}
             />
           </div>
+          <Textarea
+            id="appliance-notes"
+            label="Notes"
+            optional
+            placeholder="e.g. Warranty card is in the kitchen drawer"
+            maxLength={NOTES_MAX_LENGTH}
+            value={form.notes}
+            onChange={updateField('notes')}
+          />
         </fieldset>
 
         <Alert>{formError || saveAppliance.error?.message}</Alert>
 
-        <div className="modal-footer">
-          <Button variant="secondary" onClick={onClose} disabled={saveAppliance.isPending}>
-            Cancel
-          </Button>
-          <Button type="submit" loading={saveAppliance.isPending}>
-            {appliance ? 'Save changes' : 'Add appliance'}
-          </Button>
-        </div>
+        <FormActions
+          onCancel={onClose}
+          submitLabel={appliance ? 'Save changes' : 'Add appliance'}
+          loading={saveAppliance.isPending}
+        />
       </form>
     </Modal>
   );

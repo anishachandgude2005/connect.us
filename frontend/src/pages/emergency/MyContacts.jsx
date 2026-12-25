@@ -1,6 +1,9 @@
 import { useState } from 'react';
+import { PencilIcon, PlusIcon, TrashIcon } from '../../components/Icons';
+import Avatar from '../../components/ui/Avatar';
 import Button from '../../components/ui/Button';
 import ConfirmDialog from '../../components/ui/ConfirmDialog';
+import IconButton from '../../components/ui/IconButton';
 import { useRemoveEmergencyContact } from '../../hooks/useEmergency';
 import { toTelHref } from '../../utils/format';
 import ContactModal from './ContactModal';
@@ -27,7 +30,13 @@ export default function MyContacts({ contacts, canAdd }) {
             {canAdd ? 'People to call if something happens to you.' : 'Save your blood group first, then add the people to call.'}
           </p>
         </div>
-        <Button variant="secondary" onClick={() => setEditing(NEW_CONTACT)} disabled={!canAdd}>
+        <Button
+          variant="outlined"
+          color="neutral"
+          startIcon={PlusIcon}
+          onClick={() => setEditing(NEW_CONTACT)}
+          disabled={!canAdd}
+        >
           Add contact
         </Button>
       </div>
@@ -36,7 +45,8 @@ export default function MyContacts({ contacts, canAdd }) {
         <ul className="contact-list">
           {contacts.map((contact) => (
             <li key={contact.id} className="contact-row">
-              <div>
+              <Avatar name={contact.contact_name} size="small" />
+              <div className="contact-row-text">
                 <div className="contact-name">
                   {contact.contact_name}
                   {contact.relationship && <span className="muted-text"> · {contact.relationship}</span>}
@@ -46,12 +56,13 @@ export default function MyContacts({ contacts, canAdd }) {
                 </a>
               </div>
               <span className="table-actions">
-                <button type="button" className="btn-secondary" onClick={() => setEditing(contact)}>
-                  Edit
-                </button>
-                <button type="button" className="btn-danger-soft" onClick={() => setRemoving(contact)}>
-                  Remove
-                </button>
+                <IconButton icon={PencilIcon} label={`Edit ${contact.contact_name}`} onClick={() => setEditing(contact)} />
+                <IconButton
+                  icon={TrashIcon}
+                  label={`Remove ${contact.contact_name}`}
+                  color="danger"
+                  onClick={() => setRemoving(contact)}
+                />
               </span>
             </li>
           ))}

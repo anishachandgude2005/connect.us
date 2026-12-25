@@ -1,4 +1,8 @@
+import { PencilIcon, ShieldCheckIcon, TrashIcon, WrenchIcon } from '../../components/Icons';
 import Button from '../../components/ui/Button';
+import Card from '../../components/ui/Card';
+import ModuleBanner from '../../components/ui/ModuleBanner';
+import PanelHeader from '../../components/ui/PanelHeader';
 import { AMC_STATUS_LABEL, WARRANTY_STATUS_LABEL } from '../../constants/appliances';
 import { formatDate } from '../../utils/date';
 import { renderCover, renderNextMaintenance } from './applianceCells';
@@ -17,26 +21,28 @@ export default function ApplianceOverview({ appliance, isAdmin, onEdit, onDelete
 
   return (
     <>
-      <section className="module-banner">
-        <div>
-          <div className="module-banner-eyebrow">APPLIANCE</div>
-          <h2 className="module-banner-title">{appliance.name}</h2>
-          <p className="module-banner-sub">{identity.join(' · ') || 'No brand or serial number recorded.'}</p>
-        </div>
-        {isAdmin && (
-          <div className="module-banner-actions">
-            <Button variant="secondary" onClick={onEdit}>
-              Edit
-            </Button>
-            <Button variant="danger" onClick={onDelete}>
-              Delete
-            </Button>
-          </div>
-        )}
-      </section>
+      <ModuleBanner
+        icon={WrenchIcon}
+        eyebrow="APPLIANCE"
+        title={appliance.name}
+        description={identity.join(' · ') || 'No brand or serial number recorded.'}
+        actions={
+          isAdmin && (
+            <>
+              <Button variant="outlined" color="neutral" startIcon={PencilIcon} onClick={onEdit}>
+                Edit
+              </Button>
+              <Button variant="soft" color="danger" startIcon={TrashIcon} onClick={onDelete}>
+                Delete
+              </Button>
+            </>
+          )
+        }
+      />
 
-      <section className="card">
-        <div className="detail-grid detail-grid--overview">
+      <Card className="table-panel">
+        <PanelHeader icon={ShieldCheckIcon} title="Cover and service" subtitle="Warranty, AMC and the next visit." />
+        <div className="detail-grid detail-grid--overview detail-grid--tiles">
           <DetailItem label="Purchased">{formatDate(appliance.purchase_date, 'Not recorded')}</DetailItem>
           <DetailItem label="Warranty">
             {renderCover(appliance.warranty_status, appliance.warranty_end_date, WARRANTY_STATUS_LABEL)}
@@ -49,7 +55,7 @@ export default function ApplianceOverview({ appliance, isAdmin, onEdit, onDelete
           <DetailItem label="Added by">{appliance.created_by_name || '—'}</DetailItem>
           <DetailItem label="Notes">{appliance.notes || <span className="muted-text">—</span>}</DetailItem>
         </div>
-      </section>
+      </Card>
     </>
   );
 }
