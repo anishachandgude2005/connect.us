@@ -13,10 +13,12 @@ emergency_bp = Blueprint("emergency", __name__, url_prefix="/api/emergency")
 @emergency_bp.route("", methods=["GET"])
 @auth_required
 def get_profiles():
-    family_id = g.current_user.get("family_id")
+    user = g.current_user
+    family_id = user.get("family_id")
     if not family_id:
         return jsonify({"profiles": []})
-    profiles = list_emergency_profiles(family_id)
+    user_id = None if user.get("role") == "Family admin" else user["id"]
+    profiles = list_emergency_profiles(family_id, user_id=user_id)
     return jsonify({"profiles": profiles})
 
 
@@ -28,6 +30,11 @@ def add_profile():
         return jsonify({"error": "Create or join a family first."}), 400
 
     data = request.get_json() or {}
+    user = g.current_user
+    if user.get("role") != "Family admin":
+        data["user_id"] = user["id"]
+        data["member_name"] = user["full_name"]
+        data["relation"] = user.get("relation") or data.get("relation", "")
     if not (data.get("member_name") or "").strip():
         return jsonify({"error": "Member name is required."}), 400
     if not (data.get("blood_group") or "").strip():
@@ -37,7 +44,10 @@ def add_profile():
     if not (data.get("emergency_contact_phone") or "").strip():
         return jsonify({"error": "Emergency contact phone is required."}), 400
 
-    profile = create_emergency_profile(family_id, data)
+    try:
+        profile = create_emergency_profile(family_id, data)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     return jsonify({"profile": profile}), 201
 
 
@@ -49,7 +59,11 @@ def edit_profile(profile_id):
         return jsonify({"error": "No active family workspace."}), 400
 
     data = request.get_json() or {}
-    profile = update_emergency_profile(family_id, profile_id, data)
+    user = g.current_user
+    user_id = None if user.get("role") == "Family admin" else user["id"]
+    profile = update_emergency_profile(
+        family_id, profile_id, data, user_id=user_id
+    )
     if not profile:
         return jsonify({"error": "Emergency profile not found."}), 404
     return jsonify({"profile": profile})
@@ -62,7 +76,11 @@ def remove_profile(profile_id):
     if not family_id:
         return jsonify({"error": "No active family workspace."}), 400
 
-    deleted = delete_emergency_profile(family_id, profile_id)
+    user = g.current_user
+    user_id = None if user.get("role") == "Family admin" else user["id"]
+    deleted = delete_emergency_profile(
+        family_id, profile_id, user_id=user_id
+    )
     if not deleted:
         return jsonify({"error": "Emergency profile not found."}), 404
     return jsonify({"message": "Emergency profile deleted."})

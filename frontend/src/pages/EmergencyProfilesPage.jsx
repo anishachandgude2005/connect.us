@@ -16,7 +16,8 @@ const EMPTY_PROFILE = {
   emergency_contact_phone: '',
 };
 
-export default function EmergencyProfilesPage({ searchQuery = '' }) {
+export default function EmergencyProfilesPage({ searchQuery = '', user }) {
+  const isAdmin = user?.role === 'Family admin';
   const [profiles, setProfiles] = useState([]);
   const [members, setMembers] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -64,7 +65,16 @@ export default function EmergencyProfilesPage({ searchQuery = '' }) {
 
   function openAddModal() {
     setEditingId(null);
-    setForm(EMPTY_PROFILE);
+    setForm(
+      isAdmin
+        ? EMPTY_PROFILE
+        : {
+            ...EMPTY_PROFILE,
+            member_name: user?.full_name || '',
+            relation: user?.relation || '',
+            user_id: user?.id,
+          }
+    );
     setShowModal(true);
   }
 
@@ -128,6 +138,10 @@ export default function EmergencyProfilesPage({ searchQuery = '' }) {
   }
 
   const query = searchQuery.trim().toLowerCase();
+  const hasOwnProfile = profiles.some(
+    (profile) => Number(profile.user_id) === Number(user?.id)
+  );
+  const canAddProfile = isAdmin || !hasOwnProfile;
   const filtered = query
     ? profiles.filter(
         (p) =>
@@ -152,9 +166,11 @@ export default function EmergencyProfilesPage({ searchQuery = '' }) {
         </div>
 
         <div className="module-banner-actions">
-          <button type="button" className="btn-dark" onClick={openAddModal}>
-            + Add Emergency Profile
-          </button>
+          {canAddProfile && (
+            <button type="button" className="btn-dark" onClick={openAddModal}>
+              + Add Emergency Profile
+            </button>
+          )}
         </div>
       </section>
 
@@ -200,9 +216,11 @@ export default function EmergencyProfilesPage({ searchQuery = '' }) {
             Save blood groups, allergies, medications, and ICE contacts so your
             family can reach critical info in seconds.
           </p>
-          <button type="button" className="btn-dark" onClick={openAddModal}>
-            + Add Emergency Profile
-          </button>
+          {canAddProfile && (
+            <button type="button" className="btn-dark" onClick={openAddModal}>
+              + Add Emergency Profile
+            </button>
+          )}
         </div>
       ) : (
         <div className="cards-grid-3">
@@ -255,22 +273,24 @@ export default function EmergencyProfilesPage({ searchQuery = '' }) {
                 </div>
               </div>
 
-              <div className="card-actions">
-                <button
+              {(isAdmin || Number(profile.user_id) === Number(user?.id)) && (
+                <div className="card-actions">
+                  <button
                   type="button"
                   className="btn-danger-soft"
                   onClick={() => handleDelete(profile.id)}
-                >
-                  Delete
-                </button>
-                <button
+                  >
+                    Delete
+                  </button>
+                  <button
                   type="button"
                   className="btn-secondary"
                   onClick={() => openEditModal(profile)}
-                >
-                  Edit Profile
-                </button>
-              </div>
+                  >
+                    Edit Profile
+                  </button>
+                </div>
+              )}
             </article>
           ))}
         </div>
@@ -289,7 +309,7 @@ export default function EmergencyProfilesPage({ searchQuery = '' }) {
             </div>
 
             <form onSubmit={handleSave}>
-              {!editingId && members.length > 0 && (
+              {isAdmin && !editingId && members.length > 0 && (
                 <div className="form-group">
                   <label className="form-label">Quick-fill from family member</label>
                   <select
@@ -317,6 +337,7 @@ export default function EmergencyProfilesPage({ searchQuery = '' }) {
                     onChange={(e) =>
                       setForm({ ...form, member_name: e.target.value })
                     }
+                    disabled={!isAdmin}
                     required
                   />
                 </div>

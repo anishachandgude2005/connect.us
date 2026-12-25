@@ -64,3 +64,16 @@ def auth_required(fn):
         return fn(*args, **kwargs)
 
     return wrapper
+
+
+def admin_required(fn):
+    """Require an authenticated user with the canonical family-admin role."""
+
+    @wraps(fn)
+    @auth_required
+    def wrapper(*args, **kwargs):
+        if g.current_user.get("role") != "Family admin":
+            return jsonify({"error": "Family admin privileges required."}), 403
+        return fn(*args, **kwargs)
+
+    return wrapper

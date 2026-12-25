@@ -24,6 +24,7 @@ const PRIORITY_CLASS = {
 export default function TasksPage({ searchQuery = '' }) {
   const [tasks, setTasks] = useState([]);
   const [members, setMembers] = useState([]);
+  const [currentUser, setCurrentUser] = useState(null);
   const [activeTab, setActiveTab] = useState('All');
   const [assigneeFilter, setAssigneeFilter] = useState('All');
   const [loading, setLoading] = useState(true);
@@ -37,12 +38,14 @@ export default function TasksPage({ searchQuery = '' }) {
     setLoading(true);
     setError('');
     try {
-      const [taskRes, famRes] = await Promise.all([
+      const [taskRes, famRes, authRes] = await Promise.all([
         apiRequest('/tasks'),
         apiRequest('/family'),
+        apiRequest('/auth/me'),
       ]);
       setTasks(taskRes.tasks || []);
       setMembers(famRes.members || []);
+      setCurrentUser(authRes.user);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -52,11 +55,16 @@ export default function TasksPage({ searchQuery = '' }) {
 
   useEffect(() => {
     let active = true;
-    Promise.all([apiRequest('/tasks'), apiRequest('/family')])
-      .then(([taskRes, famRes]) => {
+    Promise.all([
+      apiRequest('/tasks'),
+      apiRequest('/family'),
+      apiRequest('/auth/me'),
+    ])
+      .then(([taskRes, famRes, authRes]) => {
         if (!active) return;
         setTasks(taskRes.tasks || []);
         setMembers(famRes.members || []);
+        setCurrentUser(authRes.user);
       })
       .catch((err) => {
         if (active) setError(err.message);
@@ -69,9 +77,14 @@ export default function TasksPage({ searchQuery = '' }) {
     };
   }, []);
 
+  const isAdmin = currentUser?.role === 'Family admin';
+
   function openCreateModal() {
     setEditingId(null);
-    setForm(EMPTY_TASK);
+    setForm({
+      ...EMPTY_TASK,
+      assigned_to: isAdmin ? '' : String(currentUser?.id || ''),
+    });
     setShowModal(true);
   }
 
@@ -94,7 +107,12 @@ export default function TasksPage({ searchQuery = '' }) {
     setError('');
     const payload = {
       ...form,
-      assigned_to: form.assigned_to ? Number(form.assigned_to) : null,
+      assigned_to: isAdmin
+        ? form.assigned_to
+          ? Number(form.assigned_to)
+          : null
+        : Number(currentUser.id),
+      status: editingId ? form.status : 'Pending',
     };
 
     try {
@@ -141,12 +159,19 @@ export default function TasksPage({ searchQuery = '' }) {
     }
   }
 
-  const pendingCount = tasks.filter((t) => t.status === 'Pending').length;
-  const inProgressCount = tasks.filter((t) => t.status === 'In Progress').length;
-  const completedCount = tasks.filter((t) => t.status === 'Completed').length;
+  const visibleTasks = tasks.filter(
+    (task) =>
+      isAdmin ||
+      (currentUser &&
+        (task.assigned_to == null ||
+          Number(task.assigned_to) === Number(currentUser.id)))
+  );
+  const pendingCount = visibleTasks.filter((t) => t.status === 'Pending').length;
+  const inProgressCount = visibleTasks.filter((t) => t.status === 'In Progress').length;
+  const completedCount = visibleTasks.filter((t) => t.status === 'Completed').length;
 
   const query = searchQuery.trim().toLowerCase();
-  const filteredTasks = tasks.filter((task) => {
+  const filteredTasks = visibleTasks.filter((task) => {
     if (activeTab !== 'All' && task.status !== activeTab) return false;
     if (
       assigneeFilter !== 'All' &&
@@ -174,9 +199,11 @@ export default function TasksPage({ searchQuery = '' }) {
           </p>
         </div>
         <div className="module-banner-actions">
-          <button type="button" className="btn-dark" onClick={openCreateModal}>
-            + Create Task
-          </button>
+          {currentUser && (
+            <button type="button" className="btn-dark" onClick={openCreateModal}>
+              + Create Task
+            </button>
+          )}
         </div>
       </section>
 
@@ -185,7 +212,7 @@ export default function TasksPage({ searchQuery = '' }) {
       <div className="module-stats">
         <div className="module-stat-card">
           <div className="module-stat-label">Total Tasks</div>
-          <div className="module-stat-value">{tasks.length}</div>
+          <div className="module-stat-value">{visibleTasks.length}</div>
         </div>
         <div className="module-stat-card">
           <div className="module-stat-label">Pending</div>
@@ -217,20 +244,22 @@ export default function TasksPage({ searchQuery = '' }) {
           ))}
         </div>
 
-        <select
-          className="form-select"
-          style={{ width: '210px' }}
-          value={assigneeFilter}
-          onChange={(e) => setAssigneeFilter(e.target.value)}
-          aria-label="Filter by member"
-        >
-          <option value="All">All family members</option>
-          {members.map((m) => (
-            <option key={m.id} value={String(m.id)}>
-              {m.full_name}
-            </option>
-          ))}
-        </select>
+        {isAdmin && (
+          <select
+            className="form-select"
+            style={{ width: '210px' }}
+            value={assigneeFilter}
+            onChange={(e) => setAssigneeFilter(e.target.value)}
+            aria-label="Filter by member"
+          >
+            <option value="All">All family members</option>
+            {members.map((m) => (
+              <option key={m.id} value={String(m.id)}>
+                {m.full_name}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
 
       {loading ? (
@@ -239,29 +268,42 @@ export default function TasksPage({ searchQuery = '' }) {
         <div className="empty-state">
           <h3>No tasks in this view</h3>
           <p>Create a new household task and assign it to a family member.</p>
-          <button type="button" className="btn-dark" onClick={openCreateModal}>
-            + Create Task
-          </button>
+          {currentUser && (
+            <button type="button" className="btn-dark" onClick={openCreateModal}>
+              + Create Task
+            </button>
+          )}
         </div>
       ) : (
         <div className="task-board-list">
           {filteredTasks.map((task) => {
             const isDone = task.status === 'Completed';
+            const canEditTask =
+              isAdmin ||
+              (currentUser &&
+                Number(task.created_by) === Number(currentUser.id) &&
+                Number(task.assigned_to) === Number(currentUser.id));
+            const canUpdateStatus =
+              isAdmin ||
+              (currentUser &&
+                Number(task.assigned_to) === Number(currentUser.id));
             return (
               <div key={task.id} className="task-board-row">
                 <div className="task-board-left">
-                  <button
-                    type="button"
-                    className={`task-board-check ${
-                      isDone ? 'task-board-check--done' : ''
-                    }`}
-                    onClick={() =>
-                      handleStatusChange(task, isDone ? 'Pending' : 'Completed')
-                    }
-                    aria-label={isDone ? 'Mark pending' : 'Mark completed'}
-                  >
-                    {isDone && <CheckIcon size={13} />}
-                  </button>
+                  {canUpdateStatus && (
+                    <button
+                      type="button"
+                      className={`task-board-check ${
+                        isDone ? 'task-board-check--done' : ''
+                      }`}
+                      onClick={() =>
+                        handleStatusChange(task, isDone ? 'Pending' : 'Completed')
+                      }
+                      aria-label={isDone ? 'Mark pending' : 'Mark completed'}
+                    >
+                      {isDone && <CheckIcon size={13} />}
+                    </button>
+                  )}
 
                   <div>
                     <div
@@ -294,32 +336,38 @@ export default function TasksPage({ searchQuery = '' }) {
                     {task.priority}
                   </span>
 
-                  <select
-                    className="form-select"
-                    style={{ width: '132px', padding: '7px 10px' }}
-                    value={task.status}
-                    onChange={(e) => handleStatusChange(task, e.target.value)}
-                    aria-label="Task status"
-                  >
-                    <option value="Pending">Pending</option>
-                    <option value="In Progress">In Progress</option>
-                    <option value="Completed">Completed</option>
-                  </select>
+                  {canUpdateStatus && (
+                    <select
+                      className="form-select"
+                      style={{ width: '132px', padding: '7px 10px' }}
+                      value={task.status}
+                      onChange={(e) => handleStatusChange(task, e.target.value)}
+                      aria-label="Task status"
+                    >
+                      <option value="Pending">Pending</option>
+                      <option value="In Progress">In Progress</option>
+                      <option value="Completed">Completed</option>
+                    </select>
+                  )}
 
-                  <button
-                    type="button"
-                    className="btn-secondary"
-                    onClick={() => openEditModal(task)}
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="btn-danger-soft"
-                    onClick={() => handleDelete(task.id)}
-                  >
-                    Delete
-                  </button>
+                  {canEditTask && (
+                    <>
+                      <button
+                        type="button"
+                        className="btn-secondary"
+                        onClick={() => openEditModal(task)}
+                      >
+                        Edit
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-danger-soft"
+                        onClick={() => handleDelete(task.id)}
+                      >
+                        Delete
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             );
@@ -365,21 +413,32 @@ export default function TasksPage({ searchQuery = '' }) {
 
               <div className="form-grid-2">
                 <div className="form-group">
-                  <label className="form-label">Assign To</label>
-                  <select
-                    className="form-select"
-                    value={form.assigned_to}
-                    onChange={(e) =>
-                      setForm({ ...form, assigned_to: e.target.value })
-                    }
-                  >
-                    <option value="">Unassigned</option>
-                    {members.map((m) => (
-                      <option key={m.id} value={String(m.id)}>
-                        {m.full_name}
-                      </option>
-                    ))}
-                  </select>
+                  {isAdmin ? (
+                    <>
+                      <label className="form-label">Assign To</label>
+                      <select
+                        className="form-select"
+                        value={form.assigned_to}
+                        onChange={(e) =>
+                          setForm({ ...form, assigned_to: e.target.value })
+                        }
+                      >
+                        <option value="">Unassigned (shared task)</option>
+                        {members.map((m) => (
+                          <option key={m.id} value={String(m.id)}>
+                            {m.full_name}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  ) : (
+                    <>
+                      <label className="form-label">Assigned To</label>
+                      <div className="form-input">
+                        {currentUser?.full_name || 'You'}
+                      </div>
+                    </>
+                  )}
                 </div>
                 <div className="form-group">
                   <label className="form-label">Due Date</label>

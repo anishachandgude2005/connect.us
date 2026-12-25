@@ -33,8 +33,10 @@ export default function Sidebar({
   isOpen,
   onClose,
   familyName,
+  user,
   onLogout,
 }) {
+  const isAdmin = user?.role === 'Family admin';
   return (
     <>
       {isOpen && (
@@ -95,17 +97,19 @@ export default function Sidebar({
         </div>
 
         <div className="sidebar-bottom">
-          <button
-            type="button"
-            className={`nav-item ${activeNav === 'settings' ? 'nav-item--active' : ''}`}
-            onClick={() => {
-              onSelectNav('settings');
-              onClose();
-            }}
-          >
-            <SettingsIcon className="nav-item-icon" size={17} />
-            <span className="nav-item-label">Settings</span>
-          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              className={`nav-item ${activeNav === 'settings' ? 'nav-item--active' : ''}`}
+              onClick={() => {
+                onSelectNav('settings');
+                onClose();
+              }}
+            >
+              <SettingsIcon className="nav-item-icon" size={17} />
+              <span className="nav-item-label">Settings</span>
+            </button>
+          )}
           <button
             type="button"
             className={`nav-item ${activeNav === 'help' ? 'nav-item--active' : ''}`}

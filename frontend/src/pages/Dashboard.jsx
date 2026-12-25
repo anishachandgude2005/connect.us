@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import '../styles/Dashboard.css';
+import { apiRequest } from '../api';
 import {
   ArrowRightIcon,
   ArrowUpRightIcon,
@@ -7,170 +8,191 @@ import {
   CheckIcon,
   CheckSquareIcon,
   FileTextIcon,
-  ShieldPlusIcon,
-  ShoppingBagIcon,
   UsersIcon,
   WrenchIcon,
 } from '../components/Icons';
 
-const UPCOMING_EVENTS = [
-  {
-    id: 1,
-    day: '04',
-    weekday: 'FRI',
-    title: 'Family dinner',
-    meta: '7:00 PM · At home',
-    tag: 'Family',
-  },
-  {
-    id: 2,
-    day: '05',
-    weekday: 'SAT',
-    title: "Mira's piano recital",
-    meta: '11:00 AM · Harmony Music School',
-    tag: 'School',
-  },
-  {
-    id: 3,
-    day: '07',
-    weekday: 'MON',
-    title: 'Family Gathering',
-    meta: '06:00 pM · At home',
-    tag: null,
-  },
-];
+export default function Dashboard({ onNavigate, searchQuery = '', user }) {
+  const [tasks, setTasks] = useState([]);
+  const [events, setEvents] = useState([]);
+  const [summary, setSummary] = useState({
+    members: 0,
+    documents: 0,
+    appliancesDue: 0,
+  });
+  const [summaryError, setSummaryError] = useState('');
+  const [taskError, setTaskError] = useState('');
+  const isAdmin = user?.role === 'Family admin';
 
-const INITIAL_TASKS = [
-  {
-    id: 1,
-    title: 'Renew home insurance',
-    meta: 'Anisha · Dec 4',
-    badge: 'Due today',
-    badgeVariant: 'danger',
-    completed: false,
-  },
-  {
-    id: 2,
-    title: 'Order water filter',
-    meta: 'Rohan · Dec 5',
-    badge: 'Tomorrow',
-    badgeVariant: 'warning',
-    completed: false,
-  },
-  {
-    id: 3,
-    title: "Upload Mira's school forms",
-    meta: 'Anisha · Dec 6',
-    badge: 'Dec 6',
-    badgeVariant: 'purple',
-    completed: false,
-  },
-];
+  useEffect(() => {
+    let active = true;
+    Promise.allSettled([
+      apiRequest('/tasks'),
+      apiRequest('/events'),
+      apiRequest('/family'),
+      apiRequest('/documents'),
+      apiRequest('/appliances'),
+    ]).then(([taskResult, eventResult, familyResult, documentResult, applianceResult]) => {
+      if (!active) return;
+      if (taskResult.status === 'fulfilled') {
+        setTasks(taskResult.value.tasks || []);
+      } else {
+        setTaskError(taskResult.reason.message);
+      }
+      const failedSummaryRequests = [
+        ['events', eventResult],
+        ['family members', familyResult],
+        ['documents', documentResult],
+        ['appliances', applianceResult],
+      ]
+        .filter(([, result]) => result.status === 'rejected')
+        .map(([label]) => label);
+      if (failedSummaryRequests.length) {
+        setSummaryError(
+          `Could not load dashboard data for ${failedSummaryRequests.join(', ')}.`
+        );
+      }
+      if (eventResult.status === 'fulfilled') {
+        setEvents(eventResult.value.events || []);
+      }
+      setSummary({
+        members:
+          familyResult.status === 'fulfilled'
+            ? (familyResult.value.members || []).length
+            : 0,
+        documents:
+          documentResult.status === 'fulfilled'
+            ? (documentResult.value.documents || []).length
+            : 0,
+        appliancesDue:
+          applianceResult.status === 'fulfilled'
+            ? (applianceResult.value.appliances || []).filter(
+                (appliance) =>
+                  appliance.service_status === 'Due Soon' ||
+                  appliance.service_status === 'Overdue'
+              ).length
+            : 0,
+      });
+    });
+    return () => {
+      active = false;
+    };
+  }, []);
 
-const RECENT_ACTIVITY = [
-  {
-    id: 1,
-    title: 'Home insurance policy added',
-    description: 'Rohan uploaded a document',
-    time: '2 hours ago',
-    icon: FileTextIcon,
-  },
-  {
-    id: 2,
-    title: 'Air purifier filters requested',
-    description: 'Anisha submitted a purchase request',
-    time: 'Yesterday',
-    icon: ShoppingBagIcon,
-  },
-  {
-    id: 3,
-    title: 'Emergency profile updated',
-    description: "Anisha updated Mira's emergency details",
-    time: 'Yesterday',
-    icon: ShieldPlusIcon,
-  },
-];
-
-const REMINDERS = [
-  {
-    id: 1,
-    title: 'Water purifier service',
-    meta: 'Scheduled for Dec 7',
-    badge: 'In 3 days',
-    badgeVariant: 'warning',
-    icon: CalendarIcon,
-  },
-  {
-    id: 2,
-    title: 'Home insurance renewal',
-    meta: 'Policy expires Dec 15',
-    badge: 'Dec 15',
-    badgeVariant: 'purple',
-    icon: FileTextIcon,
-  },
-];
-
-export default function Dashboard({ onNavigate, searchQuery = '' }) {
-  const [tasks, setTasks] = useState(INITIAL_TASKS);
-
-  const completedCount = 2 + tasks.filter((t) => t.completed).length;
-  const totalTasksCount = 5;
-  const openTasksCount = tasks.filter((t) => !t.completed).length;
-  const progressPercent = Math.round((completedCount / totalTasksCount) * 100);
+  const completedCount = tasks.filter((task) => task.status === 'Completed').length;
+  const totalTasksCount = tasks.length;
+  const openTasksCount = tasks.filter((task) => task.status !== 'Completed').length;
+  const progressPercent = totalTasksCount
+    ? Math.round((completedCount / totalTasksCount) * 100)
+    : 0;
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
 
+  const upcomingEvents = events
+    .filter((event) => event.days_until >= 0)
+    .slice(0, 3)
+    .map((event) => {
+      const occurrence = event.next_occurrence || event.event_date;
+      const [year, month, day] = occurrence.slice(0, 10).split('-').map(Number);
+      const occurrenceDate = new Date(year, month - 1, day);
+      return {
+        ...event,
+        day: String(day).padStart(2, '0'),
+        weekday: occurrenceDate
+          .toLocaleDateString('en-US', { weekday: 'short' })
+          .toUpperCase(),
+        tag: event.event_type,
+        meta: [event.event_time, event.location].filter(Boolean).join(' · ') ||
+          `In ${event.days_until} days`,
+      };
+    });
   const filteredEvents = normalizedQuery
-    ? UPCOMING_EVENTS.filter(
-        (e) =>
-          e.title.toLowerCase().includes(normalizedQuery) ||
-          e.meta.toLowerCase().includes(normalizedQuery)
+    ? upcomingEvents.filter(
+        (event) =>
+          event.title.toLowerCase().includes(normalizedQuery) ||
+          event.meta.toLowerCase().includes(normalizedQuery)
       )
-    : UPCOMING_EVENTS;
+    : upcomingEvents;
 
   const filteredTasks = normalizedQuery
     ? tasks.filter(
         (t) =>
-          t.title.toLowerCase().includes(normalizedQuery) ||
-          t.meta.toLowerCase().includes(normalizedQuery)
+        (t.title || '').toLowerCase().includes(normalizedQuery) ||
+        (t.assigned_name || '').toLowerCase().includes(normalizedQuery)
       )
     : tasks;
 
-  const filteredActivity = normalizedQuery
-    ? RECENT_ACTIVITY.filter(
-        (a) =>
-          a.title.toLowerCase().includes(normalizedQuery) ||
-          a.description.toLowerCase().includes(normalizedQuery)
-      )
-    : RECENT_ACTIVITY;
-
+  const reminders = tasks
+    .filter((task) => task.status !== 'Completed' && task.due_date)
+    .sort((a, b) => String(a.due_date).localeCompare(String(b.due_date)))
+    .slice(0, 2)
+    .map((task) => ({
+      id: task.id,
+      title: task.title,
+      meta: `Due ${task.due_date}`,
+      badge: task.due_date,
+      badgeVariant: 'warning',
+      icon: CheckSquareIcon,
+    }));
   const filteredReminders = normalizedQuery
-    ? REMINDERS.filter(
-        (r) =>
-          r.title.toLowerCase().includes(normalizedQuery) ||
-          r.meta.toLowerCase().includes(normalizedQuery)
+    ? reminders.filter(
+        (reminder) =>
+          reminder.title.toLowerCase().includes(normalizedQuery) ||
+          reminder.meta.toLowerCase().includes(normalizedQuery)
       )
-    : REMINDERS;
+    : reminders;
 
-  function toggleTask(taskId) {
-    setTasks((prev) =>
-      prev.map((task) =>
-        task.id === taskId ? { ...task, completed: !task.completed } : task
-      )
-    );
+  const todayKey = (() => {
+    const now = new Date();
+    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  })();
+  const eventsToday = events.filter(
+    (event) => (event.next_occurrence || event.event_date).slice(0, 10) === todayKey
+  ).length;
+  const tasksDueToday = tasks.filter(
+    (task) => task.status !== 'Completed' && task.due_date === todayKey
+  ).length;
+  const todayDate = new Date();
+  const todayLabel = todayDate
+    .toLocaleDateString('en-US', {
+      weekday: 'long',
+      month: 'long',
+      day: 'numeric',
+    })
+    .toUpperCase();
+  const todayMonth = todayDate
+    .toLocaleDateString('en-US', { month: 'short' })
+    .toUpperCase();
+  const todayDay = String(todayDate.getDate()).padStart(2, '0');
+
+  async function toggleTask(task) {
+    setTaskError('');
+    try {
+      const response = await apiRequest(`/tasks/${task.id}/status`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          status: task.status === 'Completed' ? 'Pending' : 'Completed',
+        }),
+      });
+      setTasks((previous) =>
+        previous.map((item) => (item.id === task.id ? response.task : item))
+      );
+    } catch (error) {
+      setTaskError(error.message);
+    }
   }
 
   const statCards = [
     {
       id: 'members',
       label: 'Family members',
-      value: 4,
+      value: summary.members,
       icon: UsersIcon,
     },
     {
       id: 'documents',
       label: 'Saved documents',
-      value: 12,
+      value: summary.documents,
       icon: FileTextIcon,
     },
     {
@@ -182,7 +204,7 @@ export default function Dashboard({ onNavigate, searchQuery = '' }) {
     {
       id: 'appliances',
       label: 'Maintenance due',
-      value: 1,
+      value: summary.appliancesDue,
       icon: WrenchIcon,
     },
   ];
@@ -200,7 +222,7 @@ export default function Dashboard({ onNavigate, searchQuery = '' }) {
         <div className="hero-content">
           <div className="hero-date">
             <CalendarIcon size={14} />
-            <span>FRIDAY, DECEMBER 4</span>
+            <span>{todayLabel}</span>
           </div>
           <h2 className="hero-title">Your family, in sync.</h2>
           <p className="hero-subtitle">
@@ -210,18 +232,24 @@ export default function Dashboard({ onNavigate, searchQuery = '' }) {
 
         <div className="agenda-card">
           <div className="agenda-date-badge">
-            <span className="agenda-month">DEC</span>
-            <span className="agenda-day">04</span>
+            <span className="agenda-month">{todayMonth}</span>
+            <span className="agenda-day">{todayDay}</span>
           </div>
           <div className="agenda-details">
             <span className="agenda-label">ON THE AGENDA</span>
-            <strong className="agenda-main">1 event today</strong>
+            <strong className="agenda-main">
+              {eventsToday} event{eventsToday === 1 ? '' : 's'} today
+            </strong>
             <span className="agenda-sub">
-              {openTasksCount > 0 ? '1 task due today' : 'All tasks caught up'}
+              {tasksDueToday > 0
+                ? `${tasksDueToday} task${tasksDueToday === 1 ? '' : 's'} due today`
+                : 'No tasks due today'}
             </span>
           </div>
         </div>
       </section>
+
+      {summaryError && <div className="alert-box alert-box--error">{summaryError}</div>}
 
       {/* KPI Stat Cards */}
       <section className="stats-grid" aria-label="Key metrics">
@@ -313,6 +341,7 @@ export default function Dashboard({ onNavigate, searchQuery = '' }) {
             </button>
           </div>
 
+          {taskError && <div className="alert-box alert-box--error">{taskError}</div>}
           <div className="progress-row">
             <div className="progress-track" role="progressbar" aria-valuenow={progressPercent} aria-valuemin={0} aria-valuemax={100}>
               <div
@@ -327,37 +356,39 @@ export default function Dashboard({ onNavigate, searchQuery = '' }) {
 
           <div className="card-list">
             {filteredTasks.map((task) => (
-              <label key={task.id} className="list-row list-row--interactive">
+              <div key={task.id} className="list-row">
                 <span className="list-row-left">
-                  <input
-                    type="checkbox"
-                    className="task-checkbox-native"
-                    checked={task.completed}
-                    onChange={() => toggleTask(task.id)}
-                  />
-                  <span
-                    className={`task-checkbox ${task.completed ? 'task-checkbox--checked' : ''}`}
-                    aria-hidden="true"
-                  >
-                    {task.completed && <CheckIcon size={11} />}
-                  </span>
+                  {(isAdmin || Number(task.assigned_to) === Number(user?.id)) && (
+                    <label>
+                      <input
+                        type="checkbox"
+                        className="task-checkbox-native"
+                        checked={task.status === 'Completed'}
+                        onChange={() => toggleTask(task)}
+                      />
+                      <span
+                        className={`task-checkbox ${task.status === 'Completed' ? 'task-checkbox--checked' : ''}`}
+                        aria-hidden="true"
+                      >
+                        {task.status === 'Completed' && <CheckIcon size={11} />}
+                      </span>
+                    </label>
+                  )}
                   <span className="list-row-text">
                     <span
-                      className={`list-row-title ${task.completed ? 'list-row-title--done' : ''}`}
+                      className={`list-row-title ${task.status === 'Completed' ? 'list-row-title--done' : ''}`}
                     >
                       {task.title}
                     </span>
-                    <span className="list-row-meta">{task.meta}</span>
+                    <span className="list-row-meta">
+                      {task.assigned_name || 'Shared task'} · {task.due_date || 'No due date'}
+                    </span>
                   </span>
                 </span>
-                <span className={`status-badge status-badge--${task.badgeVariant}`}>
-                  {(task.badgeVariant === 'danger' ||
-                    task.badgeVariant === 'warning') && (
-                    <span className="status-dot" aria-hidden="true" />
-                  )}
-                  {task.badge}
+                <span className={`status-badge ${task.status === 'Completed' ? 'status-badge--success' : 'status-badge--warning'}`}>
+                  {task.status}
                 </span>
-              </label>
+              </div>
             ))}
             {filteredTasks.length === 0 && (
               <p className="empty-state">No matching family tasks.</p>
@@ -387,26 +418,9 @@ export default function Dashboard({ onNavigate, searchQuery = '' }) {
           </div>
 
           <div className="card-list">
-            {filteredActivity.map((item) => {
-              const Icon = item.icon;
-              return (
-                <div key={item.id} className="list-row">
-                  <div className="list-row-left">
-                    <span className="activity-icon-wrap">
-                      <Icon size={16} />
-                    </span>
-                    <div className="list-row-text">
-                      <span className="list-row-title">{item.title}</span>
-                      <span className="list-row-meta">{item.description}</span>
-                    </div>
-                  </div>
-                  <span className="activity-time">{item.time}</span>
-                </div>
-              );
-            })}
-            {filteredActivity.length === 0 && (
-              <p className="empty-state">No matching recent activity.</p>
-            )}
+            <p className="empty-state">
+              Recent activity is not available yet.
+            </p>
           </div>
         </div>
 
@@ -460,7 +474,7 @@ export default function Dashboard({ onNavigate, searchQuery = '' }) {
 
           <div className="card-footer-note">
             <CheckIcon size={13} />
-            <span>Automatic reminders are on</span>
+            <span>Upcoming task due dates</span>
           </div>
         </div>
       </section>
