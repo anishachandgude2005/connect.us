@@ -47,8 +47,9 @@ def parse_list_params(args, sortable_columns, default_sort, *, default_order="as
     if direction not in SORT_DIRECTIONS:
         raise ValidationError("order must be asc or desc.")
 
-    # The tiebreaker keeps page boundaries stable when the sort column has duplicates.
-    order_by = f"{sortable_columns[sort]} {SORT_DIRECTIONS[direction]}, {tiebreaker} ASC"
+    # The tiebreaker keeps page boundaries stable when the sort column has duplicates. It follows
+    # the direction, so "newest first" also puts the later of two same-second rows first.
+    order_by = f"{sortable_columns[sort]} {SORT_DIRECTIONS[direction]}, {tiebreaker} {SORT_DIRECTIONS[direction]}"
     return ListParams(page, page_size, (args.get("search") or "").strip(), order_by)
 
 

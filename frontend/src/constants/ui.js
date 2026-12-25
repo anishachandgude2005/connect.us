@@ -3,5 +3,8 @@ export const SEARCH_DEBOUNCE_MS = 300;
 export const COPIED_FEEDBACK_MS = 1800;
 // Mirrors RESEND_COOLDOWN_SECONDS in backend/config/constants.py.
 export const RESEND_COOLDOWN_SECONDS = 60;
-// Mirrors PHONE_MAX_LENGTH in backend/config/validation.py.
+// Mirror PHONE_MAX_LENGTH and URL_MAX_LENGTH in backend/config/validation.py.
 export const PHONE_MAX_LENGTH = 20;
+export const URL_MAX_LENGTH = 2048;
+// Mirrors NOTES_MAX_LENGTH in backend/config/constants.py.
+export const NOTES_MAX_LENGTH = 1000;

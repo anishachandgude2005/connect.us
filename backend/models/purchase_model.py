@@ -1,169 +1,196 @@
+from config.constants import (
+    PURCHASE_STATUS_APPROVED,
+    PURCHASE_STATUS_BOUGHT,
+    PURCHASE_STATUS_PENDING,
+    PURCHASE_STATUS_REJECTED,
+    PURCHASE_STATUSES,
+    ROLE_ADMIN,
+)
 from config.db import get_db
+from config.pagination import fetch_page, search_filter
+from config.timestamps import to_utc_iso
 
-VALID_STATUSES = {"Requested", "Approved", "Rejected", "Ordered", "Delivered"}
-REQUESTER_EDITABLE_STATUS = "Requested"
+# Outcomes returned with (outcome, purchase); routes map each one to an error response.
+PURCHASE_NOT_FOUND = "not_found"
+PURCHASE_NOT_REQUESTER = "not_requester"
+PURCHASE_ALREADY_REVIEWED = "already_reviewed"
+PURCHASE_STATUS_CONFLICT = "status_conflict"
+
+# The status a request must be in before it can move to each status (ERD: pending, approved, bought).
+STATUS_TRANSITIONS = {
+    PURCHASE_STATUS_APPROVED: PURCHASE_STATUS_PENDING,
+    PURCHASE_STATUS_REJECTED: PURCHASE_STATUS_PENDING,
+    PURCHASE_STATUS_BOUGHT: PURCHASE_STATUS_APPROVED,
+}
+
+PURCHASE_SEARCH_COLUMNS = ("p.item_name", "p.notes")
+PURCHASE_SELECT = """
+    SELECT p.id, p.item_name, p.product_url, p.estimated_price, p.priority, p.notes, p.status,
+           p.requested_by, requester.full_name AS requested_by_name,
+           p.handled_by, handler.full_name AS handled_by_name, p.handled_at,
+           p.created_at, p.updated_at
+"""
+PURCHASE_FROM = """
+    FROM purchase_requests p
+    LEFT JOIN users requester ON requester.id = p.requested_by
+    LEFT JOIN users handler ON handler.id = p.handled_by
+"""
+PURCHASE_COLUMNS = ("item_name", "product_url", "estimated_price", "priority", "notes")
 
 
-def _requester_scope(requester_id):
-    """SQL filter for a non-admin: only their own request, and only before an admin has acted on it."""
-    if requester_id is None:
-        return "", ()
-    return (
-        " AND requested_by = %s AND status = %s",
-        (requester_id, REQUESTER_EDITABLE_STATUS),
+def manage_denial(user, purchase):
+    """Why `user` may not edit or delete the request, or None when they may.
+
+    Admins manage every request. A member manages their own until an admin acts on it,
+    so a decision is never made on details that change afterwards.
+    """
+    if user.get("role") == ROLE_ADMIN:
+        return None
+    if purchase["requested_by"] != user["id"]:
+        return PURCHASE_NOT_REQUESTER
+    if purchase["status"] != PURCHASE_STATUS_PENDING:
+        return PURCHASE_ALREADY_REVIEWED
+    return None
+
+
+def serialize_purchase(row):
+    price = row.get("estimated_price")
+    return {
+        "id": row["id"],
+        "item_name": row["item_name"],
+        "product_url": row.get("product_url") or "",
+        "estimated_price": float(price) if price is not None else None,
+        "priority": row["priority"],
+        "notes": row.get("notes") or "",
+        "status": row["status"],
+        "requested_by": row["requested_by"],
+        "requested_by_name": row.get("requested_by_name") or "",
+        "handled_by": row.get("handled_by"),
+        "handled_by_name": row.get("handled_by_name") or "",
+        "handled_at": to_utc_iso(row.get("handled_at")),
+        "created_at": to_utc_iso(row.get("created_at")),
+        "updated_at": to_utc_iso(row.get("updated_at")),
+    }
+
+
+def _summary(db, family_id):
+    rows = db.fetch_all(
+        "SELECT status, COUNT(*) AS total FROM purchase_requests WHERE family_id = %s GROUP BY status",
+        (family_id,),
+    )
+    counts = {row["status"]: int(row["total"]) for row in rows}
+    return {
+        "total": sum(counts.values()),
+        **{status: counts.get(status, 0) for status in PURCHASE_STATUSES},
+    }
+
+
+def list_purchase_requests(family_id, list_params, *, status=None, priority=None):
+    """Returns (purchases, pagination, summary); the summary counts the whole family, ignoring filters."""
+    search_sql, params = search_filter(PURCHASE_SEARCH_COLUMNS, list_params.search)
+    from_sql = PURCHASE_FROM + " WHERE p.family_id = %s" + search_sql
+    params = (family_id, *params)
+    if status:
+        from_sql += " AND p.status = %s"
+        params += (status,)
+    if priority:
+        from_sql += " AND p.priority = %s"
+        params += (priority,)
+
+    db = get_db()
+    try:
+        rows, pagination = fetch_page(
+            db, select_sql=PURCHASE_SELECT, from_sql=from_sql, params=params, list_params=list_params
+        )
+        return [serialize_purchase(row) for row in rows], pagination, _summary(db, family_id)
+    finally:
+        db.close()
+
+
+def _fetch_purchase(db, family_id, purchase_id):
+    return db.fetch_one(
+        PURCHASE_SELECT + PURCHASE_FROM + " WHERE p.id = %s AND p.family_id = %s",
+        (purchase_id, family_id),
     )
 
 
-def list_purchase_requests(family_id, status_filter=None):
+def create_purchase_request(family_id, actor_id, details):
     db = get_db()
     try:
-        if status_filter and status_filter != "All":
-            return db.fetch_all(
-                "SELECT * FROM purchase_requests WHERE family_id = %s AND status = %s ORDER BY id DESC",
-                (family_id, status_filter),
+        with db.transaction():
+            purchase_id = db.execute(
+                f"INSERT INTO purchase_requests ({', '.join(PURCHASE_COLUMNS)}, status, family_id, requested_by) "
+                f"VALUES ({', '.join(['%s'] * len(PURCHASE_COLUMNS))}, %s, %s, %s)",
+                (*(details[column] for column in PURCHASE_COLUMNS), PURCHASE_STATUS_PENDING, family_id, actor_id),
             )
-        return db.fetch_all(
-            "SELECT * FROM purchase_requests WHERE family_id = %s ORDER BY id DESC",
-            (family_id,),
-        )
+            row = _fetch_purchase(db, family_id, purchase_id)
+        return serialize_purchase(row)
     finally:
         db.close()
 
 
-def create_purchase_request(family_id, user, data):
+def update_purchase_request(family_id, purchase_id, user, details):
+    """Replaces the request's details; returns (outcome, purchase), with outcome None on success."""
     db = get_db()
     try:
-        price = data.get("estimated_price")
-        price_val = float(price) if price not in (None, "") else None
-        qty = int(data.get("quantity") or 1)
-
-        item_id = db.execute(
-            """
-            INSERT INTO purchase_requests (
-                family_id, item_name, product_url, estimated_price, quantity,
-                priority, notes, status, requested_by, requested_by_name
+        with db.transaction():
+            row = _fetch_purchase(db, family_id, purchase_id)
+            if not row:
+                return PURCHASE_NOT_FOUND, None
+            denial = manage_denial(user, row)
+            if denial:
+                return denial, None
+            assignments = ", ".join(f"{column} = %s" for column in PURCHASE_COLUMNS)
+            db.execute(
+                f"UPDATE purchase_requests SET {assignments}, updated_at = CURRENT_TIMESTAMP "
+                "WHERE id = %s AND family_id = %s",
+                (*(details[column] for column in PURCHASE_COLUMNS), purchase_id, family_id),
             )
-            VALUES (%s, %s, %s, %s, %s, %s, %s, 'Requested', %s, %s)
-            """,
-            (
-                family_id,
-                data["item_name"].strip(),
-                (data.get("product_url") or "").strip(),
-                price_val,
-                max(1, qty),
-                data.get("priority", "Medium"),
-                (data.get("notes") or "").strip(),
-                user["id"],
-                user["full_name"],
-            ),
-        )
-        return db.fetch_one("SELECT * FROM purchase_requests WHERE id = %s", (item_id,))
+            row = _fetch_purchase(db, family_id, purchase_id)
+        return None, serialize_purchase(row)
     finally:
         db.close()
 
 
-def update_purchase_status(family_id, item_id, reviewer_name, data):
-    new_status = data.get("status")
-    if new_status not in VALID_STATUSES:
-        return None, "Invalid purchase status."
+def change_purchase_status(family_id, purchase_id, actor_id, status):
+    """Moves the request along STATUS_TRANSITIONS and records who did it and when.
 
+    Returns (outcome, purchase); on PURCHASE_STATUS_CONFLICT the purchase is the unchanged request.
+    """
     db = get_db()
     try:
-        existing = db.fetch_one(
-            "SELECT * FROM purchase_requests WHERE id = %s AND family_id = %s",
-            (item_id, family_id),
-        )
-        if not existing:
-            return None, "Purchase request not found."
-
-        db.execute(
-            """
-            UPDATE purchase_requests
-            SET status = %s,
-                reviewed_by_name = %s,
-                rejection_reason = %s,
-                tracking_note = %s,
-                expected_delivery = %s,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = %s AND family_id = %s
-            """,
-            (
-                new_status,
-                reviewer_name,
-                data.get("rejection_reason", existing.get("rejection_reason") or "").strip(),
-                data.get("tracking_note", existing.get("tracking_note") or "").strip(),
-                data.get("expected_delivery", existing.get("expected_delivery")) or None,
-                item_id,
-                family_id,
-            ),
-        )
-        return db.fetch_one("SELECT * FROM purchase_requests WHERE id = %s", (item_id,)), ""
-    finally:
-        db.close()
-
-
-def update_purchase_request(family_id, item_id, data, requester_id=None):
-    db = get_db()
-    try:
-        requester_filter, requester_params = _requester_scope(requester_id)
-        existing = db.fetch_one(
-            "SELECT * FROM purchase_requests WHERE id = %s AND family_id = %s"
-            + requester_filter,
-            (item_id, family_id) + requester_params,
-        )
-        if not existing:
-            return None
-
-        price = data.get("estimated_price", existing.get("estimated_price"))
-        price_val = float(price) if price not in (None, "") else None
-        qty = int(data.get("quantity", existing.get("quantity") or 1))
-
-        db.execute(
-            """
-            UPDATE purchase_requests
-            SET item_name = %s,
-                product_url = %s,
-                estimated_price = %s,
-                quantity = %s,
-                priority = %s,
-                notes = %s,
-                updated_at = CURRENT_TIMESTAMP
-            WHERE id = %s AND family_id = %s
-            """
-            + requester_filter,
-            (
-                data.get("item_name", existing["item_name"]).strip(),
-                data.get("product_url", existing.get("product_url") or "").strip(),
-                price_val,
-                max(1, qty),
-                data.get("priority", existing["priority"]),
-                data.get("notes", existing.get("notes") or "").strip(),
-                item_id,
-                family_id,
+        with db.transaction():
+            row = _fetch_purchase(db, family_id, purchase_id)
+            if not row:
+                return PURCHASE_NOT_FOUND, None
+            if row["status"] != STATUS_TRANSITIONS[status]:
+                return PURCHASE_STATUS_CONFLICT, serialize_purchase(row)
+            db.execute(
+                """
+                UPDATE purchase_requests
+                SET status = %s, handled_by = %s, handled_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+                WHERE id = %s AND family_id = %s
+                """,
+                (status, actor_id, purchase_id, family_id),
             )
-            + requester_params,
-        )
-        return db.fetch_one("SELECT * FROM purchase_requests WHERE id = %s", (item_id,))
+            row = _fetch_purchase(db, family_id, purchase_id)
+        return None, serialize_purchase(row)
     finally:
         db.close()
 
 
-def delete_purchase_request(family_id, item_id, requester_id=None):
+def delete_purchase_request(family_id, purchase_id, user):
+    """Returns the outcome: None once deleted."""
     db = get_db()
     try:
-        requester_filter, requester_params = _requester_scope(requester_id)
-        existing = db.fetch_one(
-            "SELECT id FROM purchase_requests WHERE id = %s AND family_id = %s"
-            + requester_filter,
-            (item_id, family_id) + requester_params,
-        )
-        if not existing:
-            return False
-        db.execute(
-            "DELETE FROM purchase_requests WHERE id = %s AND family_id = %s"
-            + requester_filter,
-            (item_id, family_id) + requester_params,
-        )
-        return True
+        with db.transaction():
+            row = _fetch_purchase(db, family_id, purchase_id)
+            if not row:
+                return PURCHASE_NOT_FOUND
+            denial = manage_denial(user, row)
+            if denial:
+                return denial
+            db.execute("DELETE FROM purchase_requests WHERE id = %s AND family_id = %s", (purchase_id, family_id))
+        return None
     finally:
         db.close()

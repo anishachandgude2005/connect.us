@@ -60,19 +60,18 @@ CREATE TABLE IF NOT EXISTS purchase_requests (
     item_name VARCHAR(200) NOT NULL,
     product_url TEXT,
     estimated_price DECIMAL(10, 2) NULL,
-    quantity INT NOT NULL DEFAULT 1,
-    priority ENUM('Low', 'Medium', 'High') NOT NULL DEFAULT 'Medium',
+    priority VARCHAR(10) NOT NULL DEFAULT 'Medium',
     notes TEXT,
-    status ENUM('Requested', 'Approved', 'Rejected', 'Ordered', 'Delivered') NOT NULL DEFAULT 'Requested',
+    status VARCHAR(20) NOT NULL DEFAULT 'Pending',
     requested_by INT NOT NULL,
-    requested_by_name VARCHAR(120) NOT NULL,
-    reviewed_by_name VARCHAR(120) DEFAULT '',
-    rejection_reason VARCHAR(255) DEFAULT '',
-    tracking_note VARCHAR(255) DEFAULT '',
-    expected_delivery DATE NULL,
+    handled_by INT NULL,
+    handled_at TIMESTAMP NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
+    KEY idx_purchase_requests_family_status (family_id, status),
+    FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE,
+    FOREIGN KEY (requested_by) REFERENCES users(id),
+    FOREIGN KEY (handled_by) REFERENCES users(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS documents (

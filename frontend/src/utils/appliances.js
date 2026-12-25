@@ -1,21 +1,18 @@
 import { MAINTENANCE_STATUS, MAINTENANCE_TYPES } from '../constants/appliances';
 import { todayInputValue } from './date';
-
-function toText(value) {
-  return value === null || value === undefined ? '' : String(value);
-}
+import { toFormText } from './format';
 
 /** Form fields hold strings, so empty API values become ''; a new appliance starts blank. */
 export function toApplianceForm(appliance) {
   return {
-    name: toText(appliance?.name),
-    brand_model: toText(appliance?.brand_model),
-    serial_number: toText(appliance?.serial_number),
-    purchase_date: toText(appliance?.purchase_date),
-    warranty_end_date: toText(appliance?.warranty_end_date),
-    amc_start_date: toText(appliance?.amc_start_date),
-    amc_end_date: toText(appliance?.amc_end_date),
-    notes: toText(appliance?.notes),
+    name: toFormText(appliance?.name),
+    brand_model: toFormText(appliance?.brand_model),
+    serial_number: toFormText(appliance?.serial_number),
+    purchase_date: toFormText(appliance?.purchase_date),
+    warranty_end_date: toFormText(appliance?.warranty_end_date),
+    amc_start_date: toFormText(appliance?.amc_start_date),
+    amc_end_date: toFormText(appliance?.amc_end_date),
+    notes: toFormText(appliance?.notes),
   };
 }
 
@@ -48,10 +45,10 @@ export function validateApplianceForm(form) {
 /** Provider, phone, cost and notes: planned when scheduling, actual when a visit is done. */
 function toVisitDetails(record) {
   return {
-    service_provider: toText(record?.service_provider),
-    contact_number: toText(record?.contact_number),
-    cost: toText(record?.cost),
-    notes: toText(record?.notes),
+    service_provider: toFormText(record?.service_provider),
+    contact_number: toFormText(record?.contact_number),
+    cost: toFormText(record?.cost),
+    notes: toFormText(record?.notes),
   };
 }
 
@@ -74,7 +71,7 @@ export function toMaintenanceForm(record) {
   return {
     status,
     maintenance_type: record?.maintenance_type ?? MAINTENANCE_TYPES[0],
-    date: toText(isCompleted ? record?.completion_date : record?.maintenance_date),
+    date: toFormText(isCompleted ? record?.completion_date : record?.maintenance_date),
     ...toVisitDetails(record),
   };
 }

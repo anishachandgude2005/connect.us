@@ -1,5 +1,5 @@
-import { NOTES_MAX_LENGTH, SERVICE_PROVIDER_MAX_LENGTH } from '../../constants/appliances';
-import { PHONE_MAX_LENGTH } from '../../constants/ui';
+import { SERVICE_PROVIDER_MAX_LENGTH } from '../../constants/appliances';
+import { NOTES_MAX_LENGTH, PHONE_MAX_LENGTH } from '../../constants/ui';
 
 /** Provider, phone, cost and notes, shared by the add/edit form and the "mark done" form. */
 export default function MaintenanceDetailsFields({ idPrefix, form, onFieldChange, costLabel }) {

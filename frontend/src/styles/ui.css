@@ -537,6 +537,35 @@ a.btn-white {
   }
 }
 
+.detail-grid--review {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px 24px;
+  padding-top: 0;
+  border-top: none;
+}
+
+/* A detail that needs the full width of its grid: long names, links, notes. */
+.detail-grid-span {
+  grid-column: 1 / -1;
+}
+
+/* A row's next step that should stand out without competing with the page's main button. */
+.btn-purple-soft {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 7px 12px;
+  border-radius: 8px;
+  background-color: var(--bg-purple-soft);
+  color: var(--purple-dark);
+  font-size: 12.5px;
+  font-weight: 600;
+}
+
+.btn-purple-soft:hover {
+  background-color: var(--border-strong);
+}
+
 /* For values with no colour meaning: cancelled, not recorded. */
 .status-badge--neutral {
   background-color: var(--bg-subtle);

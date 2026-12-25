@@ -182,19 +182,18 @@ def _init_sqlite_tables(conn):
             item_name TEXT NOT NULL,
             product_url TEXT DEFAULT '',
             estimated_price REAL,
-            quantity INTEGER NOT NULL DEFAULT 1,
             priority TEXT NOT NULL DEFAULT 'Medium',
             notes TEXT DEFAULT '',
-            status TEXT NOT NULL DEFAULT 'Requested',
-            requested_by INTEGER NOT NULL,
-            requested_by_name TEXT NOT NULL,
-            reviewed_by_name TEXT DEFAULT '',
-            rejection_reason TEXT DEFAULT '',
-            tracking_note TEXT DEFAULT '',
-            expected_delivery TEXT,
+            status TEXT NOT NULL DEFAULT 'Pending',
+            requested_by INTEGER NOT NULL REFERENCES users(id),
+            handled_by INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            handled_at TEXT,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
+
+        CREATE INDEX IF NOT EXISTS idx_purchase_requests_family_status
+            ON purchase_requests (family_id, status);
 
         CREATE TABLE IF NOT EXISTS documents (
             id INTEGER PRIMARY KEY AUTOINCREMENT,

@@ -7,7 +7,7 @@ from flask import Flask
 
 from config.db import DBConnection, _init_sqlite_tables
 from config.errors import register_error_handlers
-from models import document_model, purchase_model
+from models import document_model
 from routes.appliance_routes import appliances_bp
 from routes.document_routes import documents_bp
 from routes.event_routes import events_bp
@@ -22,6 +22,7 @@ LIST_RESULTS = {
     "/api/documents": ([], {"page": 1, "page_size": 0, "total": 0, "total_pages": 1}, {}),
     "/api/appliances": ([], None, {}),
     "/api/appliances/4/maintenance": ([], None),
+    "/api/purchases": ([], None, {}),
 }
 
 
@@ -129,8 +130,8 @@ class AuthorizationRouteTests(unittest.TestCase):
                 "PATCH",
                 "/api/purchases/12/status",
                 {"status": "Approved"},
-                "routes.purchase_routes.update_purchase_status",
-                ({"id": 12}, ""),
+                "routes.purchase_routes.change_purchase_status",
+                (None, {"id": 12, "status": "Approved"}),
                 200,
             ),
             (
@@ -219,58 +220,6 @@ class AuthorizationRouteTests(unittest.TestCase):
                 self.assertEqual(response.status_code, 200)
                 self.assertNotIn("invitations", response.get_json())
 
-    def test_member_purchase_changes_are_limited_to_their_own_request(self):
-        with patch(
-            "routes.purchase_routes.update_purchase_request",
-            return_value={"id": 12},
-        ) as update:
-            response = self.request_as_user(
-                "PUT", "/api/purchases/12", json={"item_name": "Updated"}
-            )
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(update.call_args.args[:2], (7, 12))
-        self.assertEqual(update.call_args.kwargs["requester_id"], 5)
-
-        with patch(
-            "routes.purchase_routes.delete_purchase_request", return_value=False
-        ) as delete:
-            response = self.request_as_user("DELETE", "/api/purchases/13")
-        self.assertEqual(response.status_code, 404)
-        self.assertEqual(delete.call_args.args, (7, 13))
-        self.assertEqual(delete.call_args.kwargs["requester_id"], 5)
-
-    def test_member_can_submit_a_purchase_request(self):
-        with patch(
-            "routes.purchase_routes.create_purchase_request",
-            return_value={"id": 14, "status": "Requested"},
-        ) as create:
-            response = self.request_as_user(
-                "POST", "/api/purchases", json={"item_name": "Vacuum"}
-            )
-        self.assertEqual(response.status_code, 201)
-        self.assertEqual(response.get_json()["purchase"]["status"], "Requested")
-        self.assertEqual(create.call_args.args[0], 7)
-        self.assertEqual(create.call_args.args[1]["id"], 5)
-
-    def test_admin_can_edit_and_delete_any_family_purchase_request(self):
-        self.user["role"] = "Family admin"
-        with patch(
-            "routes.purchase_routes.update_purchase_request",
-            return_value={"id": 12},
-        ) as update:
-            response = self.request_as_user(
-                "PUT", "/api/purchases/12", json={"item_name": "Updated"}
-            )
-        self.assertEqual(response.status_code, 200)
-        self.assertIsNone(update.call_args.kwargs["requester_id"])
-
-        with patch(
-            "routes.purchase_routes.delete_purchase_request", return_value=True
-        ) as delete:
-            response = self.request_as_user("DELETE", "/api/purchases/12")
-        self.assertEqual(response.status_code, 200)
-        self.assertIsNone(delete.call_args.kwargs["requester_id"])
-
     def test_only_canonical_roles_can_be_assigned(self):
         self.user["role"] = "Family admin"
         response = self.request_as_user(
@@ -345,106 +294,6 @@ class DocumentReminderCompatibilityTests(unittest.TestCase):
         self.assertEqual(reminders[0]["status"], "Pending")
         self.assertEqual(reminders[0]["document_id"], document["id"])
         connection.close()
-
-
-class PurchaseOwnershipModelTests(unittest.TestCase):
-    def setUp(self):
-        connection = sqlite3.connect(":memory:")
-        connection.row_factory = sqlite3.Row
-        _init_sqlite_tables(connection)
-
-        class KeepOpenDBConnection(DBConnection):
-            def close(self):
-                pass
-
-        self.db = KeepOpenDBConnection(connection, is_sqlite=True)
-        self.addCleanup(connection.close)
-
-    def test_member_cannot_edit_or_delete_another_members_request(self):
-        db = self.db
-        with patch("models.purchase_model.get_db", return_value=db):
-            own_id = db.execute(
-                """
-                INSERT INTO purchase_requests (
-                    family_id, item_name, requested_by, requested_by_name
-                )
-                VALUES (%s, %s, %s, %s)
-                """,
-                (7, "Own request", 5, "Member"),
-            )
-            other_id = db.execute(
-                """
-                INSERT INTO purchase_requests (
-                    family_id, item_name, requested_by, requested_by_name
-                )
-                VALUES (%s, %s, %s, %s)
-                """,
-                (7, "Other request", 6, "Other member"),
-            )
-
-            updated = purchase_model.update_purchase_request(
-                7, other_id, {"item_name": "Hijacked"}, requester_id=5
-            )
-            deleted = purchase_model.delete_purchase_request(
-                7, other_id, requester_id=5
-            )
-            own_updated = purchase_model.update_purchase_request(
-                7, own_id, {"item_name": "Updated own request"}, requester_id=5
-            )
-            own_deleted = purchase_model.delete_purchase_request(
-                7, own_id, requester_id=5
-            )
-
-        self.assertIsNone(updated)
-        self.assertFalse(deleted)
-        self.assertEqual(own_updated["item_name"], "Updated own request")
-        self.assertTrue(own_deleted)
-        remaining = db.fetch_one(
-            "SELECT item_name FROM purchase_requests WHERE id = %s", (other_id,)
-        )
-        self.assertEqual(remaining["item_name"], "Other request")
-
-    def test_member_cannot_change_own_request_after_admin_has_acted_on_it(self):
-        rewrite = {"item_name": "4K TV", "estimated_price": 2000, "quantity": 5}
-        with patch("models.purchase_model.get_db", return_value=self.db):
-            for status in ("Approved", "Ordered", "Delivered", "Rejected"):
-                with self.subTest(status=status):
-                    item_id = self.db.execute(
-                        """
-                        INSERT INTO purchase_requests (
-                            family_id, item_name, estimated_price, quantity,
-                            status, requested_by, requested_by_name
-                        )
-                        VALUES (%s, %s, %s, %s, %s, %s, %s)
-                        """,
-                        (7, "Pen", 5, 1, status, 5, "Member"),
-                    )
-
-                    updated = purchase_model.update_purchase_request(
-                        7, item_id, rewrite, requester_id=5
-                    )
-                    deleted = purchase_model.delete_purchase_request(
-                        7, item_id, requester_id=5
-                    )
-
-                    self.assertIsNone(updated)
-                    self.assertFalse(deleted)
-                    stored = self.db.fetch_one(
-                        "SELECT * FROM purchase_requests WHERE id = %s", (item_id,)
-                    )
-                    self.assertEqual(stored["item_name"], "Pen")
-                    self.assertEqual(stored["quantity"], 1)
-                    self.assertEqual(stored["status"], status)
-
-                    admin_updated = purchase_model.update_purchase_request(
-                        7, item_id, {"notes": "Admin note"}, requester_id=None
-                    )
-                    self.assertEqual(admin_updated["notes"], "Admin note")
-                    self.assertTrue(
-                        purchase_model.delete_purchase_request(
-                            7, item_id, requester_id=None
-                        )
-                    )
 
 
 if __name__ == "__main__":

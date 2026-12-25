@@ -2,9 +2,9 @@ from config.constants import (
     EXPIRY_STATUS_EXPIRED,
     EXPIRY_STATUS_EXPIRING_SOON,
     EXPIRY_STATUS_VALID,
+    PRIORITY_HIGH,
+    PRIORITY_MEDIUM,
     ROLE_ADMIN,
-    TASK_PRIORITY_HIGH,
-    TASK_PRIORITY_MEDIUM,
     TASK_STATUS_COMPLETED,
 )
 from config.db import get_db
@@ -137,7 +137,7 @@ def _sync_renewal_task(db, family_id, document, actor_id):
         "Renew it, then update the expiry date in Documents.",
         assignee["id"] if assignee else None,
         assignee["full_name"] if assignee else "",
-        TASK_PRIORITY_HIGH if document["expiry_status"] == EXPIRY_STATUS_EXPIRED else TASK_PRIORITY_MEDIUM,
+        PRIORITY_HIGH if document["expiry_status"] == EXPIRY_STATUS_EXPIRED else PRIORITY_MEDIUM,
         document["expiry_date"],
     )
     if open_task:

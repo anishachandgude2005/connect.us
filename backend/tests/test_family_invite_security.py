@@ -339,12 +339,10 @@ class FamilyInviteSecurityTests(unittest.TestCase):
         )
         purchase_id = self.db.execute(
             """
-            INSERT INTO purchase_requests (
-                family_id, item_name, requested_by, requested_by_name
-            )
-            VALUES (%s, %s, %s, %s)
+            INSERT INTO purchase_requests (family_id, item_name, requested_by)
+            VALUES (%s, %s, %s)
             """,
-            (7, "Historical purchase", 2, "Member"),
+            (7, "Historical purchase", 2),
         )
         emergency_id = self.db.execute(
             "INSERT INTO emergency_profiles (user_id, blood_group) VALUES (%s, %s)",

@@ -13,4 +13,6 @@ export const QUERY_KEYS = {
   applianceList: ['appliances', 'list'],
   applianceDetail: ['appliances', 'detail'],
   maintenanceRecords: ['appliances', 'maintenance'],
+  purchases: ['purchases'],
+  purchaseList: ['purchases', 'list'],
 };

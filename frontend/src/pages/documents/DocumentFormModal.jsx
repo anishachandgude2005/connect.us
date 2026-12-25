@@ -2,13 +2,9 @@ import { useState } from 'react';
 import Alert from '../../components/ui/Alert';
 import Button from '../../components/ui/Button';
 import Modal from '../../components/ui/Modal';
-import {
-  CLOUD_LINK_MAX_LENGTH,
-  DOCUMENT_CATEGORIES,
-  DOCUMENT_NOTES_MAX_LENGTH,
-  DOCUMENT_TITLE_MAX_LENGTH,
-} from '../../constants/documents';
+import { DOCUMENT_CATEGORIES, DOCUMENT_NOTES_MAX_LENGTH, DOCUMENT_TITLE_MAX_LENGTH } from '../../constants/documents';
 import { EXPIRY_WARNING_DAYS } from '../../constants/expiry';
+import { URL_MAX_LENGTH } from '../../constants/ui';
 import { useCreateDocument, useUpdateDocument } from '../../hooks/useDocuments';
 import { todayInputValue } from '../../utils/date';
 import { toDocumentForm, toDocumentPayload, validateDocumentForm } from '../../utils/documents';
@@ -128,7 +124,7 @@ export default function DocumentFormModal({ document, onClose }) {
               type="url"
               className="form-input"
               placeholder="https://drive.google.com/…"
-              maxLength={CLOUD_LINK_MAX_LENGTH}
+              maxLength={URL_MAX_LENGTH}
               value={form.cloud_link}
               onChange={updateField('cloud_link')}
             />

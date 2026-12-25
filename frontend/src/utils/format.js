@@ -32,6 +32,11 @@ export function formatCurrency(amount, fallback = '—') {
   return amount === null || amount === undefined ? fallback : CURRENCY_FORMAT.format(amount);
 }
 
+/** An API value as a form field's string; missing values become ''. */
+export function toFormText(value) {
+  return value === null || value === undefined ? '' : String(value);
+}
+
 /** '1 record', '3 records'. */
 export function pluralize(count, singular, plural = `${singular}s`) {
   return `${count} ${count === 1 ? singular : plural}`;

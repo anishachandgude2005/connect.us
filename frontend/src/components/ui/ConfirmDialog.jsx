@@ -8,6 +8,8 @@ export default function ConfirmDialog({
   confirmLabel = 'Confirm',
   // Override when the action itself is a cancellation, so the two buttons don't both say "Cancel".
   cancelLabel = 'Cancel',
+  // A Button variant; confirmations that destroy nothing use 'dark'.
+  confirmVariant = 'danger',
   onConfirm,
   onCancel,
   loading = false,
@@ -21,7 +23,7 @@ export default function ConfirmDialog({
         <Button variant="secondary" onClick={onCancel} disabled={loading}>
           {cancelLabel}
         </Button>
-        <Button variant="danger" onClick={onConfirm} loading={loading}>
+        <Button variant={confirmVariant} onClick={onConfirm} loading={loading}>
           {confirmLabel}
         </Button>
       </div>

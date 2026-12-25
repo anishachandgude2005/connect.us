@@ -18,10 +18,9 @@ export const EXPIRY_STATUS_FILTER_OPTIONS = [
   ...DOCUMENT_EXPIRY_STATUSES.map((status) => ({ value: status, label: EXPIRY_STATUS_LABEL[status] })),
 ];
 
-// Mirror the limits in backend/routes/document_routes.py and config/validation.py.
+// Mirror the limits in backend/routes/document_routes.py and config/constants.py.
 export const DOCUMENT_TITLE_MAX_LENGTH = 200;
 export const DOCUMENT_NOTES_MAX_LENGTH = 1000;
-export const CLOUD_LINK_MAX_LENGTH = 2048;
 
 export const DOCUMENT_FILTERS = {
   expiryStatus: 'expiry_status',

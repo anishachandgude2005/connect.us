@@ -5,9 +5,9 @@ import Modal from '../../components/ui/Modal';
 import {
   APPLIANCE_NAME_MAX_LENGTH,
   BRAND_MODEL_MAX_LENGTH,
-  NOTES_MAX_LENGTH,
   SERIAL_NUMBER_MAX_LENGTH,
 } from '../../constants/appliances';
+import { NOTES_MAX_LENGTH } from '../../constants/ui';
 import { useCreateAppliance, useUpdateAppliance } from '../../hooks/useAppliances';
 import { todayInputValue } from '../../utils/date';
 import { toApplianceForm, toAppliancePayload, validateApplianceForm } from '../../utils/appliances';

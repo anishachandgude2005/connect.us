@@ -8,8 +8,8 @@ from config.constants import (
     MAINTENANCE_TYPE_INSPECTION,
     MAINTENANCE_TYPE_REPAIR,
     MAINTENANCE_TYPE_ROUTINE_SERVICE,
-    TASK_PRIORITY_HIGH,
-    TASK_PRIORITY_MEDIUM,
+    PRIORITY_HIGH,
+    PRIORITY_MEDIUM,
     TASK_STATUS_COMPLETED,
 )
 from config.db import get_db
@@ -115,7 +115,7 @@ def sync_maintenance_task(db, family_id, record, actor_id):
         + (f" Provider: {provider}." if provider else ""),
         assignee["id"] if assignee else None,
         assignee["full_name"] if assignee else "",
-        TASK_PRIORITY_HIGH if record["display_status"] == MAINTENANCE_STATUS_OVERDUE else TASK_PRIORITY_MEDIUM,
+        PRIORITY_HIGH if record["display_status"] == MAINTENANCE_STATUS_OVERDUE else PRIORITY_MEDIUM,
         record["maintenance_date"],
     )
     if task:
