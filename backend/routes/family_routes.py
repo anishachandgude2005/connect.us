@@ -1,13 +1,13 @@
 from flask import Blueprint, request, jsonify, g
-from config.auth_utils import auth_required, validate_email
+from config.auth_utils import admin_required, auth_required, validate_email
 from models.family_model import (
-    add_family_member,
     create_family,
     create_invitations,
     get_family_by_id,
     get_family_invitations,
     get_family_members,
     join_family_by_code,
+    remove_family_member,
     serialize_family,
     update_family_details,
     update_family_member,
@@ -25,10 +25,17 @@ def get_family_overview():
 
     family = get_family_by_id(family_id)
     members = get_family_members(family_id)
-    invitations = get_family_invitations(family_id)
+    invitations = (
+        get_family_invitations(family_id)
+        if g.current_user.get("role") == "Family admin"
+        else []
+    )
+    include_invite_code = g.current_user.get("role") == "Family admin"
     return jsonify(
         {
-            "family": serialize_family(family),
+            "family": serialize_family(
+                family, include_invite_code=include_invite_code
+            ),
             "members": members,
             "invitations": invitations,
         }
@@ -38,6 +45,9 @@ def get_family_overview():
 @family_bp.route("/create", methods=["POST"])
 @auth_required
 def create_family_route():
+    if g.current_user.get("family_id"):
+        return jsonify({"error": "You already belong to a family."}), 409
+
     data = request.get_json() or {}
     name = (data.get("name") or "").strip()
     description = data.get("description") or ""
@@ -56,7 +66,7 @@ def create_family_route():
 
 
 @family_bp.route("", methods=["PUT"])
-@auth_required
+@admin_required
 def update_family_route():
     family_id = g.current_user.get("family_id")
     if not family_id:
@@ -85,6 +95,8 @@ def join_family_route():
 
     if not invite_code:
         return jsonify({"error": "Invitation code is required."}), 400
+    if g.current_user.get("family_id"):
+        return jsonify({"error": "You already belong to a family."}), 409
 
     family = join_family_by_code(
         user_id=g.current_user["id"],
@@ -92,40 +104,13 @@ def join_family_route():
         relation=relation,
     )
     if not family:
-        return jsonify({"error": "No family found with that invitation code."}), 404
+        return jsonify(
+            {"error": "No matching pending invitation was found for this account."}
+        ), 404
 
-    return jsonify({"family": serialize_family(family)})
-
-
-@family_bp.route("/members", methods=["POST"])
-@auth_required
-def add_member_route():
-    family_id = g.current_user.get("family_id")
-    if not family_id:
-        return jsonify({"error": "Create or join a family first."}), 400
-
-    data = request.get_json() or {}
-    full_name = (data.get("full_name") or "").strip()
-    email = (data.get("email") or "").strip()
-
-    if not full_name:
-        return jsonify({"error": "Member name is required."}), 400
-    if not validate_email(email):
-        return jsonify({"error": "Valid member email is required."}), 400
-
-    member, err = add_family_member(
-        family_id=family_id,
-        full_name=full_name,
-        email=email,
-        role=data.get("role") or "Member",
-        relation=data.get("relation") or "",
-        phone=data.get("phone") or "",
-        date_of_birth=data.get("date_of_birth") or None,
+    return jsonify(
+        {"family": serialize_family(family, include_invite_code=False)}
     )
-    if err:
-        return jsonify({"error": err}), 409
-
-    return jsonify({"member": member}), 201
 
 
 @family_bp.route("/members/<int:member_id>", methods=["PUT"])
@@ -136,6 +121,30 @@ def update_member_route(member_id):
         return jsonify({"error": "No active family workspace."}), 400
 
     data = request.get_json() or {}
+    user = g.current_user
+    is_admin = user.get("role") == "Family admin"
+    if not is_admin and member_id != user["id"]:
+        return jsonify({"error": "You can only edit your own profile."}), 403
+    if not is_admin and any(
+        field in data for field in ("role", "family_id", "email")
+    ):
+        return jsonify({"error": "You cannot change your role or family association."}), 403
+    if is_admin and "family_id" in data:
+        return jsonify({"error": "Family association cannot be changed here."}), 400
+    if "email" in data:
+        return jsonify({"error": "Email cannot be changed here."}), 400
+    if is_admin and member_id == user["id"] and "role" in data:
+        return jsonify({"error": "You cannot change your own role."}), 403
+    if "role" in data and data["role"] not in ("Family admin", "Member"):
+        return jsonify({"error": "Role must be Family admin or Member."}), 400
+    if "full_name" in data and (
+        not isinstance(data["full_name"], str) or not data["full_name"].strip()
+    ):
+        return jsonify({"error": "Member name cannot be empty."}), 400
+    for field in ("relation", "phone", "date_of_birth"):
+        if field in data and data[field] is not None and not isinstance(data[field], str):
+            return jsonify({"error": f"{field.replace('_', ' ').title()} must be text."}), 400
+
     updated = update_family_member(family_id, member_id, data)
     if not updated:
         return jsonify({"error": "Family member not found."}), 404
@@ -143,8 +152,25 @@ def update_member_route(member_id):
     return jsonify({"member": updated})
 
 
+@family_bp.route("/members/<int:member_id>", methods=["DELETE"])
+@admin_required
+def remove_member_route(member_id):
+    family_id = g.current_user.get("family_id")
+    if not family_id:
+        return jsonify({"error": "No active family workspace."}), 400
+    if member_id == g.current_user["id"]:
+        return jsonify({"error": "You cannot remove your own family membership."}), 409
+
+    result = remove_family_member(family_id, member_id)
+    if result == "not_found":
+        return jsonify({"error": "Family member not found."}), 404
+    if result == "last_admin":
+        return jsonify({"error": "A family must have at least one Admin."}), 409
+    return jsonify({"message": "Member removed from the family."})
+
+
 @family_bp.route("/invite", methods=["POST"])
-@auth_required
+@admin_required
 def invite_members_route():
     family_id = g.current_user.get("family_id")
     if not family_id:

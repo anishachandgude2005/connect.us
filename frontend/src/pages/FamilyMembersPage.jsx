@@ -4,14 +4,18 @@ import { apiRequest } from '../api';
 
 const EMPTY_MEMBER = {
   full_name: '',
-  email: '',
   role: 'Member',
   relation: '',
   phone: '',
   date_of_birth: '',
 };
 
-export default function FamilyMembersPage({ searchQuery = '', onFamilyUpdated }) {
+export default function FamilyMembersPage({
+  searchQuery = '',
+  onFamilyUpdated,
+  user,
+}) {
+  const isAdmin = user?.role === 'Family admin';
   const [family, setFamily] = useState(null);
   const [members, setMembers] = useState([]);
   const [invitations, setInvitations] = useState([]);
@@ -82,17 +86,10 @@ export default function FamilyMembersPage({ searchQuery = '', onFamilyUpdated })
     };
   }, []);
 
-  function openAddMember() {
-    setEditingMemberId(null);
-    setMemberForm(EMPTY_MEMBER);
-    setShowMemberModal(true);
-  }
-
   function openEditMember(member) {
     setEditingMemberId(member.id);
     setMemberForm({
       full_name: member.full_name || '',
-      email: member.email || '',
       role: member.role || 'Member',
       relation: member.relation || '',
       phone: member.phone || '',
@@ -105,18 +102,33 @@ export default function FamilyMembersPage({ searchQuery = '', onFamilyUpdated })
     e.preventDefault();
     setError('');
     try {
-      if (editingMemberId) {
-        await apiRequest(`/family/members/${editingMemberId}`, {
-          method: 'PUT',
-          body: JSON.stringify(memberForm),
-        });
-      } else {
-        await apiRequest('/family/members', {
-          method: 'POST',
-          body: JSON.stringify(memberForm),
-        });
-      }
+      await apiRequest(`/family/members/${editingMemberId}`, {
+        method: 'PUT',
+        body: JSON.stringify(
+          isAdmin
+            ? Number(editingMemberId) === Number(user?.id)
+              ? { ...memberForm, role: undefined }
+              : memberForm
+            : {
+                full_name: memberForm.full_name,
+                relation: memberForm.relation,
+                phone: memberForm.phone,
+                date_of_birth: memberForm.date_of_birth,
+              }
+        ),
+      });
       setShowMemberModal(false);
+      await loadFamily();
+    } catch (err) {
+      setError(err.message);
+    }
+  }
+
+  async function handleRemoveMember(member) {
+    if (!window.confirm(`Remove ${member.full_name} from this family?`)) return;
+    setError('');
+    try {
+      await apiRequest(`/family/members/${member.id}`, { method: 'DELETE' });
       await loadFamily();
     } catch (err) {
       setError(err.message);
@@ -190,7 +202,7 @@ export default function FamilyMembersPage({ searchQuery = '', onFamilyUpdated })
         </div>
 
         <div className="module-banner-actions">
-          {family?.invite_code && (
+          {isAdmin && family?.invite_code && (
             <button
               type="button"
               className="invite-code-pill"
@@ -203,16 +215,13 @@ export default function FamilyMembersPage({ searchQuery = '', onFamilyUpdated })
               </span>
             </button>
           )}
-          <button
+          {isAdmin && <button
             type="button"
             className="btn-secondary"
             onClick={() => setShowFamilyModal(true)}
           >
             Edit Family Info
-          </button>
-          <button type="button" className="btn-dark" onClick={openAddMember}>
-            + Add Member
-          </button>
+          </button>}
         </div>
       </section>
 
@@ -230,21 +239,25 @@ export default function FamilyMembersPage({ searchQuery = '', onFamilyUpdated })
             {members.filter((m) => m.role === 'Family admin').length}
           </div>
         </div>
-        <div className="module-stat-card">
-          <div className="module-stat-label">Pending Invites</div>
-          <div className="module-stat-value">
-            {invitations.filter((inv) => inv.status === 'pending').length}
-          </div>
-        </div>
-        <div className="module-stat-card">
-          <div className="module-stat-label">Invite Code</div>
-          <div className="module-stat-value" style={{ fontSize: '18px' }}>
-            {family?.invite_code || '—'}
-          </div>
-        </div>
+        {isAdmin && (
+          <>
+            <div className="module-stat-card">
+              <div className="module-stat-label">Pending Invites</div>
+              <div className="module-stat-value">
+                {invitations.filter((inv) => inv.status === 'pending').length}
+              </div>
+            </div>
+            <div className="module-stat-card">
+              <div className="module-stat-label">Invite Code</div>
+              <div className="module-stat-value" style={{ fontSize: '18px' }}>
+                {family?.invite_code || '—'}
+              </div>
+            </div>
+          </>
+        )}
       </div>
 
-      <section className="card">
+      {isAdmin && <section className="card">
         <div
           style={{
             display: 'flex',
@@ -291,17 +304,14 @@ export default function FamilyMembersPage({ searchQuery = '', onFamilyUpdated })
             ))}
           </div>
         )}
-      </section>
+      </section>}
 
       {loading ? (
         <div className="card">Loading family members...</div>
       ) : filteredMembers.length === 0 ? (
         <div className="empty-state">
           <h3>No family members found</h3>
-          <p>Add your first family member or adjust your search query.</p>
-          <button type="button" className="btn-dark" onClick={openAddMember}>
-            + Add Member
-          </button>
+          <p>Send an invitation or adjust your search query.</p>
         </div>
       ) : (
         <div className="cards-grid-3">
@@ -340,15 +350,26 @@ export default function FamilyMembersPage({ searchQuery = '', onFamilyUpdated })
                 </div>
               </div>
 
-              <div className="card-actions">
-                <button
-                  type="button"
-                  className="btn-secondary"
-                  onClick={() => openEditMember(member)}
-                >
-                  Edit Details
-                </button>
-              </div>
+              {(isAdmin || Number(member.id) === Number(user?.id)) && (
+                <div className="card-actions">
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    onClick={() => openEditMember(member)}
+                  >
+                    {isAdmin ? 'Edit Details' : 'Edit My Profile'}
+                  </button>
+                  {isAdmin && Number(member.id) !== Number(user?.id) && (
+                    <button
+                      type="button"
+                      className="btn-danger-soft"
+                      onClick={() => handleRemoveMember(member)}
+                    >
+                      Remove from Family
+                    </button>
+                  )}
+                </div>
+              )}
             </article>
           ))}
         </div>
@@ -358,7 +379,7 @@ export default function FamilyMembersPage({ searchQuery = '', onFamilyUpdated })
         <div className="modal-backdrop" onClick={() => setShowMemberModal(false)}>
           <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
-              <h3>{editingMemberId ? 'Edit Family Member' : 'Add Family Member'}</h3>
+              <h3>{isAdmin ? 'Edit Family Member' : 'Edit My Profile'}</h3>
               <button type="button" onClick={() => setShowMemberModal(false)}>
                 ✕
               </button>
@@ -376,22 +397,8 @@ export default function FamilyMembersPage({ searchQuery = '', onFamilyUpdated })
                   required
                 />
               </div>
-              {!editingMemberId && (
-                <div className="form-group">
-                  <label className="form-label">Email Address</label>
-                  <input
-                    type="email"
-                    className="form-input"
-                    value={memberForm.email}
-                    onChange={(e) =>
-                      setMemberForm({ ...memberForm, email: e.target.value })
-                    }
-                    required
-                  />
-                </div>
-              )}
               <div className="form-grid-2">
-                <div className="form-group">
+                {isAdmin && Number(editingMemberId) !== Number(user?.id) && <div className="form-group">
                   <label className="form-label">Role</label>
                   <select
                     className="form-select"
@@ -402,10 +409,8 @@ export default function FamilyMembersPage({ searchQuery = '', onFamilyUpdated })
                   >
                     <option value="Family admin">Family admin</option>
                     <option value="Member">Member</option>
-                    <option value="Child">Child</option>
-                    <option value="Elder">Elder</option>
                   </select>
-                </div>
+                </div>}
                 <div className="form-group">
                   <label className="form-label">Relation</label>
                   <input
@@ -457,7 +462,7 @@ export default function FamilyMembersPage({ searchQuery = '', onFamilyUpdated })
                   Cancel
                 </button>
                 <button type="submit" className="btn-dark">
-                  {editingMemberId ? 'Save Changes' : 'Add Member'}
+                  Save Changes
                 </button>
               </div>
             </form>
@@ -465,7 +470,7 @@ export default function FamilyMembersPage({ searchQuery = '', onFamilyUpdated })
         </div>
       )}
 
-      {showFamilyModal && (
+      {isAdmin && showFamilyModal && (
         <div className="modal-backdrop" onClick={() => setShowFamilyModal(false)}>
           <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">

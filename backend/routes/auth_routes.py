@@ -80,7 +80,10 @@ def verify_email():
         {
             "message": "Email verified successfully.",
             "user": serialize_user(updated_user),
-            "family": serialize_family(family),
+            "family": serialize_family(
+                family,
+                include_invite_code=updated_user.get("role") == "Family admin",
+            ),
         }
     )
 
@@ -142,7 +145,9 @@ def login():
     response = {
         "token": token,
         "user": serialize_user(user),
-        "family": serialize_family(family),
+        "family": serialize_family(
+            family, include_invite_code=user.get("role") == "Family admin"
+        ),
     }
 
     if not user["is_verified"]:
@@ -160,6 +165,9 @@ def me():
     return jsonify(
         {
             "user": serialize_user(g.current_user),
-            "family": serialize_family(family),
+            "family": serialize_family(
+                family,
+                include_invite_code=g.current_user.get("role") == "Family admin",
+            ),
         }
     )

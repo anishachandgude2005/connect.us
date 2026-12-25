@@ -1,6 +1,5 @@
 import secrets
 import string
-from werkzeug.security import generate_password_hash
 from config.db import get_db
 from models.user_model import serialize_user
 
@@ -11,7 +10,7 @@ def _generate_invite_code():
     return f"FAM-{part}"
 
 
-def serialize_family(row):
+def serialize_family(row, include_invite_code=True):
     if not row:
         return None
     return {
@@ -19,7 +18,7 @@ def serialize_family(row):
         "name": row["name"],
         "description": row.get("description") or "",
         "city": row.get("city") or "",
-        "invite_code": row["invite_code"],
+        "invite_code": row["invite_code"] if include_invite_code else None,
         "created_by": row["created_by"],
     }
 
@@ -90,18 +89,35 @@ def join_family_by_code(user_id, invite_code, relation=""):
         if not family:
             return None
 
+        user = db.fetch_one(
+            "SELECT id, email, family_id FROM users WHERE id = %s",
+            (user_id,),
+        )
+        if not user or user.get("family_id"):
+            return None
+
+        invitation = db.fetch_one(
+            """
+            SELECT id FROM family_invitations
+            WHERE family_id = %s AND LOWER(email) = LOWER(%s) AND status = 'pending'
+            """,
+            (family["id"], user["email"]),
+        )
+        if not invitation:
+            return None
+
         db.execute(
-            "UPDATE users SET family_id = %s, role = %s, relation = %s WHERE id = %s",
+            """
+            UPDATE users SET family_id = %s, role = %s, relation = %s
+            WHERE id = %s AND family_id IS NULL
+            """,
             (family["id"], "Member", relation.strip(), user_id),
         )
 
-        # Mark any pending invite for this user's email as accepted
-        user = db.fetch_one("SELECT email FROM users WHERE id = %s", (user_id,))
-        if user:
-            db.execute(
-                "UPDATE family_invitations SET status = 'accepted' WHERE family_id = %s AND LOWER(email) = LOWER(%s)",
-                (family["id"], user["email"]),
-            )
+        db.execute(
+            "UPDATE family_invitations SET status = 'accepted' WHERE id = %s",
+            (invitation["id"],),
+        )
         return family
     finally:
         db.close()
@@ -115,59 +131,6 @@ def get_family_members(family_id):
             (family_id,),
         )
         return [serialize_user(r) for r in rows]
-    finally:
-        db.close()
-
-
-def add_family_member(family_id, full_name, email, role="Member", relation="", phone="", date_of_birth=None, password=None):
-    db = get_db()
-    try:
-        existing = db.fetch_one(
-            "SELECT * FROM users WHERE LOWER(email) = LOWER(%s)",
-            (email.strip(),),
-        )
-        if existing:
-            if existing["family_id"] and existing["family_id"] != family_id:
-                return None, "This email already belongs to another family."
-            db.execute(
-                """
-                UPDATE users
-                SET family_id = %s, full_name = %s, role = %s, relation = %s, phone = %s, date_of_birth = %s
-                WHERE id = %s
-                """,
-                (
-                    family_id,
-                    full_name.strip() or existing["full_name"],
-                    role or "Member",
-                    relation.strip(),
-                    phone.strip(),
-                    date_of_birth or None,
-                    existing["id"],
-                ),
-            )
-            updated = db.fetch_one("SELECT * FROM users WHERE id = %s", (existing["id"],))
-            return serialize_user(updated), ""
-
-        # New member added by family admin; gets a default temp password until they sign in
-        raw_pass = password or "Family123"
-        member_id = db.execute(
-            """
-            INSERT INTO users (full_name, email, password_hash, is_verified, family_id, role, relation, phone, date_of_birth)
-            VALUES (%s, %s, %s, 1, %s, %s, %s, %s, %s)
-            """,
-            (
-                full_name.strip(),
-                email.strip().lower(),
-                generate_password_hash(raw_pass),
-                family_id,
-                role or "Member",
-                relation.strip(),
-                phone.strip(),
-                date_of_birth or None,
-            ),
-        )
-        created = db.fetch_one("SELECT * FROM users WHERE id = %s", (member_id,))
-        return serialize_user(created), ""
     finally:
         db.close()
 
@@ -190,15 +153,59 @@ def update_family_member(family_id, member_id, data):
             (
                 data.get("full_name", existing["full_name"]).strip(),
                 data.get("role", existing["role"]),
-                data.get("relation", existing.get("relation") or "").strip(),
-                data.get("phone", existing.get("phone") or "").strip(),
+                (data.get("relation", existing.get("relation") or "") or "").strip(),
+                (data.get("phone", existing.get("phone") or "") or "").strip(),
                 data.get("date_of_birth") or None,
                 member_id,
                 family_id,
             ),
         )
-        updated = db.fetch_one("SELECT * FROM users WHERE id = %s", (member_id,))
+        updated = db.fetch_one(
+            "SELECT * FROM users WHERE id = %s AND family_id = %s",
+            (member_id, family_id),
+        )
         return serialize_user(updated)
+    finally:
+        db.close()
+
+
+def remove_family_member(family_id, member_id):
+    db = get_db()
+    try:
+        with db.transaction():
+            member = db.fetch_one(
+                "SELECT id, role FROM users WHERE id = %s AND family_id = %s",
+                (member_id, family_id),
+            )
+            if not member:
+                return "not_found"
+
+            if member["role"] == "Family admin":
+                admins = db.fetch_one(
+                    """
+                    SELECT COUNT(*) AS count
+                    FROM users
+                    WHERE family_id = %s AND role = 'Family admin'
+                    """,
+                    (family_id,),
+                )
+                if admins["count"] <= 1:
+                    return "last_admin"
+
+            db.execute(
+                """
+                UPDATE users SET family_id = NULL, role = 'Member'
+                WHERE id = %s AND family_id = %s
+                """,
+                (member_id, family_id),
+            )
+            removed = db.fetch_one(
+                "SELECT id FROM users WHERE id = %s AND family_id IS NULL",
+                (member_id,),
+            )
+            if not removed:
+                raise RuntimeError("Could not remove the member from the family.")
+            return "removed"
     finally:
         db.close()
 
