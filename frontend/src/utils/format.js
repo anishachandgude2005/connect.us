@@ -21,6 +21,12 @@ export function getGreeting(date = new Date()) {
   return 'Good evening';
 }
 
+/** 'Good evening, Asha!', or 'Good evening!' without a name. */
+export function formatGreeting(fullName, date = new Date()) {
+  const firstName = getFirstName(fullName);
+  return firstName ? `${getGreeting(date)}, ${firstName}!` : `${getGreeting(date)}!`;
+}
+
 /** `tel:` links need the bare number; people type spaces, dashes and brackets. */
 export function toTelHref(phone) {
   return `tel:${String(phone || '').replace(/[^\d+]/g, '')}`;

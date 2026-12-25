@@ -115,3 +115,33 @@ export function FamilyCouchIllustration() {
     </svg>
   );
 }
+
+/** A desk calendar with a tick, drawn to sit on the dashboard's purple banner. */
+export function CalendarIllustration({ className = '' }) {
+  return (
+    <svg viewBox="0 0 180 150" fill="none" xmlns="http://www.w3.org/2000/svg" className={className} aria-hidden="true">
+      <ellipse cx="92" cy="141" rx="60" ry="6" fill="#2A1A4A" opacity="0.28" />
+      <g stroke="#FFFFFF" strokeWidth="3" strokeLinecap="round" opacity="0.55">
+        <path d="M18 30L26 38" />
+        <path d="M12 52H22" />
+        <path d="M162 16L156 26" />
+        <path d="M170 34L160 38" />
+      </g>
+      <g transform="rotate(-6 90 82)">
+        <rect x="36" y="32" width="112" height="104" rx="14" fill="#C9B3EA" />
+        <rect x="30" y="26" width="112" height="104" rx="14" fill="#FFFFFF" />
+        <path d="M30 40C30 32.268 36.268 26 44 26H128C135.732 26 142 32.268 142 40V52H30V40Z" fill="#9E7FD1" />
+        {[54, 86, 118].map((ringX) => (
+          <rect key={ringX} x={ringX - 4} y="16" width="8" height="22" rx="4" fill="#EDE5FA" stroke="#7654B5" strokeWidth="2" />
+        ))}
+        {[0, 1, 2].map((row) =>
+          [0, 1, 2, 3].map((column) => (
+            <rect key={`${row}-${column}`} x={42 + column * 24} y={64 + row * 20} width="16" height="12" rx="3" fill="#E8DDF8" />
+          ))
+        )}
+        <circle cx="126" cy="114" r="20" fill="#7654B5" stroke="#FFFFFF" strokeWidth="4" />
+        <path d="M117 114L123 120L135 107" stroke="#FFFFFF" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round" />
+      </g>
+    </svg>
+  );
+}

@@ -6,8 +6,11 @@ import { PURCHASE_FILTERS, PURCHASE_STATUS } from './purchases';
 import { ROUTES, applianceDetailPath, documentPath, listPath, purchasePath, taskPath } from './routes';
 import { TASK_FILTERS, TASK_STATUS_OPEN, TASK_STATUS_OVERDUE } from './tasks';
 
-// Mirrors DASHBOARD_UPCOMING_DAYS in backend/config/constants.py.
+// Mirror DASHBOARD_UPCOMING_DAYS and DASHBOARD_ACTIVITY_LIMIT in backend/config/constants.py.
 export const DASHBOARD_UPCOMING_DAYS = 30;
+export const DASHBOARD_ACTIVITY_LIMIT = 20;
+// Recent activity items shown before "View all".
+export const ACTIVITY_PREVIEW_COUNT = 6;
 
 /** Each count's card opens the list filtered to exactly what it counts (keys as the API sends them). */
 export const DASHBOARD_STAT_PATH = {

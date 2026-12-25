@@ -1,6 +1,6 @@
 /* Sidebar */
 .sidebar {
-  width: 248px;
+  width: 260px;
   flex-shrink: 0;
   background-color: var(--bg-surface);
   border-right: 1px solid var(--border-color);
@@ -134,11 +134,11 @@
   flex-shrink: 0;
 }
 
+/* Long labels wrap rather than lose their ending. */
 .nav-item-label {
   flex: 1;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  min-width: 0;
+  line-height: 1.3;
 }
 
 .nav-item--active {
@@ -165,10 +165,6 @@
   gap: 2px;
 }
 
-.nav-item-logout-spacer {
-  width: 17px;
-  flex-shrink: 0;
-}
 
 @media (max-width: 860px) {
   .sidebar {

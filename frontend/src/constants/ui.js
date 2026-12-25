@@ -1,4 +1,6 @@
 export const DEFAULT_PAGE_SIZE = 10;
+// Under the greeting, in the header and on the dashboard's banner.
+export const GREETING_SUBTITLE = 'Here’s what’s happening with your family today.';
 export const SEARCH_DEBOUNCE_MS = 300;
 export const COPIED_FEEDBACK_MS = 1800;
 // Mirrors RESEND_COOLDOWN_SECONDS in backend/config/constants.py.

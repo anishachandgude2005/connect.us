@@ -11,6 +11,7 @@ from config.constants import (
     CALENDAR_ITEM_EVENT,
     CALENDAR_ITEM_MAINTENANCE,
     CALENDAR_ITEM_TASK,
+    DASHBOARD_ACTIVITY_LIMIT,
     DASHBOARD_LIST_LIMIT,
     DASHBOARD_UPCOMING_DAYS,
     EXPIRY_STATUS_EXPIRING_SOON,
@@ -146,13 +147,13 @@ def _recent_activity(db, family_id, visibility):
     """The newest changes across the family, from the timestamps each record already keeps."""
     activity = []
     for activity_type, sql, params, describe in _activity_sources(family_id, visibility):
-        rows = db.fetch_all(sql + " ORDER BY at DESC LIMIT %s", (*params, DASHBOARD_LIST_LIMIT))
+        rows = db.fetch_all(sql + " ORDER BY at DESC LIMIT %s", (*params, DASHBOARD_ACTIVITY_LIMIT))
         activity.extend(
             {"type": activity_type, "summary": describe(row), "reference_id": row["reference_id"], "at": to_utc_iso(row["at"])}
             for row in rows
         )
     activity.sort(key=lambda item: item["at"], reverse=True)
-    return activity[:DASHBOARD_LIST_LIMIT]
+    return activity[:DASHBOARD_ACTIVITY_LIMIT]
 
 
 def get_dashboard(family_id, user):

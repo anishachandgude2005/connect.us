@@ -15,6 +15,7 @@ import {
   CheckSquareIcon,
   SettingsIcon,
   ChevronRightIcon,
+  LogOutIcon,
 } from './Icons';
 
 const WORKSPACE_ITEMS = [
@@ -79,7 +80,7 @@ export default function Sidebar({ isOpen, onClose, familyName }) {
             <span className="nav-item-label">My profile</span>
           </NavLink>
           <button type="button" className="nav-item nav-item--logout" onClick={endSession}>
-            <span className="nav-item-logout-spacer" />
+            <LogOutIcon className="nav-item-icon" size={17} />
             <span className="nav-item-label">Logout</span>
           </button>
         </div>

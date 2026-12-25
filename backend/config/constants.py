@@ -129,7 +129,9 @@ EMAIL_STATUS_FAILED = "failed"
 APPLIANCE_SERVICE_DUE = "due"
 
 DASHBOARD_UPCOMING_DAYS = 30
-# Rows in each dashboard list (upcoming dates, my tasks, recent activity).
+# Rows in the dashboard's upcoming dates and my tasks lists.
 DASHBOARD_LIST_LIMIT = 6
+# Recent activity sends the newest this many: the dashboard shows a few, and "View all" the rest.
+DASHBOARD_ACTIVITY_LIMIT = 20
 # Recent activity items use the calendar's item types, plus purchase requests.
 ACTIVITY_PURCHASE = "purchase"
