@@ -25,6 +25,12 @@ export default function MedicalInfoModal({ profile, onClose }) {
     return (event) => setForm((current) => ({ ...current, [field]: event.target.value }));
   }
 
+  // The only form-level error is the missing blood group, so choosing one resolves it.
+  function handleBloodGroupChange(event) {
+    setFormError('');
+    updateField('blood_group')(event);
+  }
+
   function handleSubmit(event) {
     event.preventDefault();
     if (!form.blood_group) {
@@ -56,7 +62,7 @@ export default function MedicalInfoModal({ profile, onClose }) {
               id="emergency-blood-group"
               className="form-select"
               value={form.blood_group}
-              onChange={updateField('blood_group')}
+              onChange={handleBloodGroupChange}
             >
               <option value="" disabled>
                 Select blood group

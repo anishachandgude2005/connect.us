@@ -26,3 +26,12 @@ export function formatTimestamp(value, fallback = '—') {
   const date = value ? new Date(value) : null;
   return date && !Number.isNaN(date.getTime()) ? date.toLocaleDateString('en-IN', DISPLAY_DATE_FORMAT) : fallback;
 }
+
+const RELATIVE_DAY_LABEL = { [-1]: 'Yesterday', 0: 'Today', 1: 'Tomorrow' };
+
+/** 'Today', 'In 12 days' or '3 days ago' for a whole number of days from today; '' when unknown. */
+export function formatRelativeDays(days) {
+  if (days === null || days === undefined) return '';
+  if (RELATIVE_DAY_LABEL[days]) return RELATIVE_DAY_LABEL[days];
+  return days > 0 ? `In ${days} days` : `${Math.abs(days)} days ago`;
+}

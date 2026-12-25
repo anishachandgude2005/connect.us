@@ -1,12 +1,9 @@
 import Badge from '../../components/ui/Badge';
+import OptionalText from '../../components/ui/OptionalText';
 import { ROLE_BADGE_VARIANT } from '../../constants/roles';
 import { formatDate } from '../../utils/date';
 import { getInitials } from '../../utils/format';
 import MemberRowActions from './MemberRowActions';
-
-function renderOptional(value) {
-  return value || <span className="muted-text">—</span>;
-}
 
 /** `context`: { currentUserId, isAdmin, onEdit(member), onRemove(member) }. */
 export const MEMBER_COLUMNS = [
@@ -30,8 +27,8 @@ export const MEMBER_COLUMNS = [
     header: 'Role',
     render: (member) => <Badge variant={ROLE_BADGE_VARIANT[member.role]}>{member.role}</Badge>,
   },
-  { key: 'relation', header: 'Relation', render: (member) => renderOptional(member.relation) },
-  { key: 'phone', header: 'Phone', render: (member) => renderOptional(member.phone) },
+  { key: 'relation', header: 'Relation', render: (member) => <OptionalText>{member.relation}</OptionalText> },
+  { key: 'phone', header: 'Phone', render: (member) => <OptionalText>{member.phone}</OptionalText> },
   { key: 'birthday', header: 'Birthday', render: (member) => formatDate(member.date_of_birth) },
   {
     key: 'actions',

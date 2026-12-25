@@ -16,6 +16,13 @@ from routes.maintenance_routes import maintenance_bp
 from routes.purchase_routes import purchases_bp
 
 
+# Mocked list results whose shape is not a plain list; the rest return [].
+LIST_RESULTS = {
+    "/api/family": None,
+    "/api/documents": ([], {"page": 1, "page_size": 0, "total": 0, "total_pages": 1}, {}),
+}
+
+
 class AuthorizationRouteTests(unittest.TestCase):
     def setUp(self):
         self.app = Flask(__name__)
@@ -58,9 +65,6 @@ class AuthorizationRouteTests(unittest.TestCase):
             ("DELETE", "/api/family/members/99", None),
             ("PATCH", "/api/purchases/99/status", {"status": "Approved"}),
             ("PATCH", "/api/purchases/99/status", {"status": "Rejected"}),
-            ("POST", "/api/documents", {"title": "Doc"}),
-            ("PUT", "/api/documents/99", {"title": "Doc"}),
-            ("DELETE", "/api/documents/99", None),
             ("POST", "/api/appliances", {"name": "Appliance"}),
             ("PUT", "/api/appliances/99", {"name": "Appliance"}),
             ("DELETE", "/api/appliances/99", None),
@@ -187,7 +191,7 @@ class AuthorizationRouteTests(unittest.TestCase):
         )
         for method, path, target in cases:
             with self.subTest(path=path):
-                result = [] if path != "/api/family" else None
+                result = LIST_RESULTS.get(path, [])
                 with patch(target, return_value=result) as operation:
                     if path == "/api/family":
                         with patch(
@@ -299,7 +303,7 @@ class AuthorizationRouteTests(unittest.TestCase):
 
 
 class DocumentReminderCompatibilityTests(unittest.TestCase):
-    def test_document_renewal_reminder_still_creates_a_generic_task(self):
+    def test_document_renewal_reminder_creates_one_linked_task(self):
         connection = sqlite3.connect(":memory:")
         connection.row_factory = sqlite3.Row
         _init_sqlite_tables(connection)
@@ -314,15 +318,18 @@ class DocumentReminderCompatibilityTests(unittest.TestCase):
             "VALUES (%s, %s, %s, %s, %s)",
             (5, "Test User", "test@example.com", "unused", 7),
         )
-        with patch("models.document_model.get_db", return_value=db), patch(
-            "models.task_model.get_db", return_value=db
-        ):
+        with patch("models.document_model.get_db", return_value=db):
             document = document_model.create_document(
                 7,
                 5,
                 {
                     "title": "Passport",
+                    "category": "Passport",
+                    "owner_id": None,
+                    "issue_date": None,
                     "expiry_date": (date.today() + timedelta(days=14)).isoformat(),
+                    "cloud_link": None,
+                    "notes": None,
                 },
             )
             reminders = db.fetch_all(
@@ -332,6 +339,7 @@ class DocumentReminderCompatibilityTests(unittest.TestCase):
         self.assertIsNotNone(document)
         self.assertEqual(len(reminders), 1)
         self.assertEqual(reminders[0]["status"], "Pending")
+        self.assertEqual(reminders[0]["document_id"], document["id"])
         connection.close()
 
 

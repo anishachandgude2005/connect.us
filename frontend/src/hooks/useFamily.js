@@ -68,8 +68,12 @@ export function useRemoveFamilyMember() {
   const invalidateFamily = useInvalidateFamily();
   return useMutation({
     mutationFn: removeFamilyMember,
-    // A removed member's emergency card leaves the family list too.
+    // A removed member's emergency card leaves the family list, and documents they owned lose their owner.
     onSuccess: () =>
-      Promise.all([invalidateFamily(), queryClient.invalidateQueries({ queryKey: QUERY_KEYS.emergency })]),
+      Promise.all([
+        invalidateFamily(),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.emergency }),
+        queryClient.invalidateQueries({ queryKey: QUERY_KEYS.documents }),
+      ]),
   });
 }

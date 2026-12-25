@@ -81,14 +81,15 @@ CREATE TABLE IF NOT EXISTS documents (
     title VARCHAR(200) NOT NULL,
     category VARCHAR(60) NOT NULL DEFAULT 'Other',
     owner_id INT NULL,
-    owner_name VARCHAR(120) DEFAULT '',
+    issue_date DATE NULL,
     expiry_date DATE NULL,
     cloud_link TEXT,
     notes TEXT,
     created_by INT NOT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE
+    FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE,
+    FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE SET NULL
 );
 
 CREATE TABLE IF NOT EXISTS appliances (
@@ -145,10 +146,15 @@ CREATE TABLE IF NOT EXISTS tasks (
     category VARCHAR(60) DEFAULT 'Household',
     due_date DATE NULL,
     maintenance_id INT NULL,
+    -- Renewal reminders: several over a document's life (one per expiry date), at most one open.
+    document_id INT NULL,
+    is_auto_generated BOOLEAN NOT NULL DEFAULT FALSE,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     UNIQUE KEY uq_tasks_maintenance_id (maintenance_id),
     FOREIGN KEY (family_id) REFERENCES families(id) ON DELETE CASCADE,
+    CONSTRAINT fk_tasks_document
+        FOREIGN KEY (document_id) REFERENCES documents(id) ON DELETE SET NULL,
     CONSTRAINT fk_tasks_maintenance
         FOREIGN KEY (maintenance_id) REFERENCES maintenance_records(id) ON DELETE SET NULL
 ) ENGINE=InnoDB;

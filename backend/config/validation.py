@@ -1,11 +1,14 @@
 import re
 from datetime import date, datetime
+from urllib.parse import urlparse
 
 from flask import request
 
 PHONE_PATTERN = re.compile(r"^\+?[0-9][0-9\s\-()]{6,19}$")
 PHONE_MAX_LENGTH = 20
 DATE_FORMAT = "%Y-%m-%d"
+URL_MAX_LENGTH = 2048
+WEB_URL_SCHEMES = ("http", "https")
 
 
 class ValidationError(Exception):
@@ -71,10 +74,33 @@ def optional_date(data, field, label, *, allow_future=True):
         raise ValidationError(f"{label} must be a valid date (YYYY-MM-DD).") from None
     if not allow_future and parsed > date.today():
         raise ValidationError(f"{label} cannot be in the future.")
-    return value
+    # strptime accepts 2026-1-5; dates are compared as ISO text in SQL, so store the padded form.
+    return parsed.isoformat()
 
 
 def one_of(value, allowed, label):
     if value not in allowed:
         raise ValidationError(f"{label} must be one of: {', '.join(allowed)}.")
+    return value
+
+
+def optional_url(data, field, label):
+    """A web address; other schemes (javascript:, file:) are refused because the link is rendered."""
+    value = optional_text(data, field, label, URL_MAX_LENGTH)
+    if value:
+        parsed = urlparse(value)
+        if parsed.scheme.lower() not in WEB_URL_SCHEMES or not parsed.netloc:
+            raise ValidationError(f"{label} must be a full web address starting with http:// or https://.")
+    return value
+
+
+def optional_id(data, field, label):
+    """A record id from JSON or a query string; empty means none."""
+    value = data.get(field)
+    if value is None or value == "":
+        return None
+    if isinstance(value, str) and value.strip().isdigit():
+        value = int(value)
+    if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+        raise ValidationError(f"{label} is not valid.")
     return value

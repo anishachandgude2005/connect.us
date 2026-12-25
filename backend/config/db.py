@@ -170,6 +170,8 @@ def _init_sqlite_tables(conn):
             category TEXT DEFAULT 'Household',
             due_date TEXT,
             maintenance_id INTEGER REFERENCES maintenance_records(id) ON DELETE SET NULL,
+            document_id INTEGER REFERENCES documents(id) ON DELETE SET NULL,
+            is_auto_generated INTEGER NOT NULL DEFAULT 0,
             created_at TEXT DEFAULT CURRENT_TIMESTAMP,
             updated_at TEXT DEFAULT CURRENT_TIMESTAMP
         );
@@ -199,8 +201,8 @@ def _init_sqlite_tables(conn):
             family_id INTEGER NOT NULL,
             title TEXT NOT NULL,
             category TEXT NOT NULL DEFAULT 'Other',
-            owner_id INTEGER,
-            owner_name TEXT DEFAULT '',
+            owner_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+            issue_date TEXT,
             expiry_date TEXT,
             cloud_link TEXT DEFAULT '',
             notes TEXT DEFAULT '',
