@@ -57,6 +57,7 @@ export default function DocumentFormModal({ document, onClose }) {
             />
             <OwnerSelect
               id="document-owner"
+              assignableOnly
               label="Belongs to"
               optional
               value={form.owner_id}
