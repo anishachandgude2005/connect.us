@@ -1,12 +1,16 @@
 import os
 import sqlite3
 import unittest
+from datetime import date, timedelta
 from unittest.mock import patch
 
 from flask import Flask
 
 from config.db import DBConnection, _init_sqlite_tables
 from config.errors import register_error_handlers
+from config.validation import ValidationError
+from models.document_model import create_document, update_document
+from models.task_model import create_task, update_task
 from routes.auth_routes import auth_bp
 from routes.family_routes import family_bp
 
@@ -53,6 +57,8 @@ class MemberAccountTests(unittest.TestCase):
             ),
             patch("models.family_model.get_db", return_value=self.db),
             patch("models.user_model.get_db", return_value=self.db),
+            patch("models.task_model.get_db", return_value=self.db),
+            patch("models.document_model.get_db", return_value=self.db),
             patch("routes.family_routes.send_email", side_effect=self._capture_email),
             patch("routes.auth_routes.send_email", side_effect=self._capture_email),
             patch.dict(os.environ, {"APP_URL": "https://app.example"}),
@@ -344,6 +350,92 @@ class MemberAccountTests(unittest.TestCase):
         response = self.request_as(ADMIN, "DELETE", f"/api/family/members/{ravi_id}")
         self.assertEqual(response.status_code, 409)
         self.assertIsNotNone(self._user("ravi@example.com"))
+
+    # --- Invited members can't be given work ---------------------------------------
+
+    def _task_details(self, assigned_to, title="Water the plants"):
+        return {"title": title, "description": "", "assigned_to": assigned_to, "priority": "Medium", "due_date": None}
+
+    def _document_details(self, owner_id, expiry_date=None):
+        return {
+            "title": "Passport",
+            "category": "ID Card",
+            "owner_id": owner_id,
+            "issue_date": None,
+            "expiry_date": expiry_date,
+            "cloud_link": "",
+            "notes": "",
+        }
+
+    def _admin(self):
+        return self.db.fetch_one("SELECT * FROM users WHERE id = %s", (ADMIN,))
+
+    def _insert_task(self, assigned_to):
+        return self.db.execute(
+            "INSERT INTO tasks (family_id, title, assigned_to, created_by, status, priority) VALUES (%s, %s, %s, %s, %s, %s)",
+            (FAMILY, "Sort the mail", assigned_to, ADMIN, "Pending", "Medium"),
+        )
+
+    def test_tasks_cannot_be_given_to_invited_members(self):
+        ravi_id = self._add_member().get_json()["member"]["id"]
+        with self.assertRaises(ValidationError) as raised:
+            create_task(FAMILY, self._admin(), self._task_details(ravi_id))
+        self.assertIn("Ravi Sharma hasn't set up their account yet", str(raised.exception))
+
+        task_id = self._insert_task(MEMBER)
+        with self.assertRaises(ValidationError):
+            update_task(FAMILY, task_id, self._admin(), self._task_details(ravi_id))
+
+        # Once they have set up their account, they can be given work.
+        self.db.execute("UPDATE users SET account_status = 'active', is_verified = 1 WHERE id = %s", (ravi_id,))
+        outcome, task = create_task(FAMILY, self._admin(), self._task_details(ravi_id))
+        self.assertIsNone(outcome)
+        self.assertEqual(task["assigned_to"], ravi_id)
+
+    def test_a_task_already_given_to_an_invited_member_can_still_be_edited(self):
+        ravi_id = self._add_member().get_json()["member"]["id"]
+        other_id = self._add_member(email="tani@example.com").get_json()["member"]["id"]
+        task_id = self._insert_task(ravi_id)
+
+        outcome, task = update_task(FAMILY, task_id, self._admin(), self._task_details(ravi_id, title="Sort all the mail"))
+        self.assertIsNone(outcome)
+        self.assertEqual((task["title"], task["assigned_to"]), ("Sort all the mail", ravi_id))
+        with self.assertRaises(ValidationError):
+            update_task(FAMILY, task_id, self._admin(), self._task_details(other_id))
+
+    def test_documents_cannot_belong_to_invited_members(self):
+        ravi_id = self._add_member().get_json()["member"]["id"]
+        with self.assertRaises(ValidationError) as raised:
+            create_document(FAMILY, ADMIN, self._document_details(ravi_id))
+        self.assertIn("hasn't set up their account yet", str(raised.exception))
+        self.assertEqual(create_document(FAMILY, ADMIN, self._document_details(None))["owner_id"], None)
+        with self.assertRaises(ValidationError):
+            create_document(FAMILY, ADMIN, self._document_details(OTHER_FAMILY_ADMIN))
+
+    def test_a_document_already_owned_by_an_invited_member_can_still_be_edited(self):
+        ravi_id = self._add_member().get_json()["member"]["id"]
+        other_id = self._add_member(email="tani@example.com").get_json()["member"]["id"]
+        document_id = self.db.execute(
+            "INSERT INTO documents (family_id, title, owner_id, created_by) VALUES (%s, %s, %s, %s)",
+            (FAMILY, "Passport", ravi_id, ADMIN),
+        )
+
+        self.assertEqual(update_document(FAMILY, document_id, self._document_details(ravi_id))["owner_id"], ravi_id)
+        with self.assertRaises(ValidationError):
+            update_document(FAMILY, document_id, self._document_details(other_id))
+
+    def test_renewal_tasks_skip_invited_owners(self):
+        ravi_id = self._add_member().get_json()["member"]["id"]
+        document_id = self.db.execute(
+            "INSERT INTO documents (family_id, title, owner_id, created_by) VALUES (%s, %s, %s, %s)",
+            (FAMILY, "Passport", ravi_id, ADMIN),
+        )
+        soon = (date.today() + timedelta(days=10)).isoformat()
+        update_document(FAMILY, document_id, self._document_details(ravi_id, expiry_date=soon))
+
+        renewal = self.db.fetch_one("SELECT assigned_to FROM tasks WHERE document_id = %s", (document_id,))
+        # The longest-standing active admin renews it until the owner can sign in.
+        self.assertEqual(renewal["assigned_to"], ADMIN)
 
     # --- Deleting the family workspace ---------------------------------------------
 

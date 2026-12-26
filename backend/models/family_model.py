@@ -3,6 +3,7 @@ import string
 from config.constants import ACCOUNT_STATUS_ACTIVE, ACCOUNT_STATUS_INVITED, ROLE_ADMIN, ROLE_MEMBER
 from config.db import get_db
 from config.pagination import fetch_page, search_filter
+from config.validation import ValidationError
 from models.user_model import serialize_user
 
 JOINED = "joined"
@@ -17,6 +18,22 @@ INVITE_CANCELLED = "invite_cancelled"
 INVITED_HAS_TASKS = "invited_has_tasks"
 
 MEMBER_SEARCH_COLUMNS = ("full_name", "email", "relation", "phone")
+
+
+def check_assignable_member(db, family_id, user_id, current_id, not_in_family_message):
+    """Raises ValidationError unless `user_id` can be given a task or document: someone in the family who has set up
+    their account. Members an admin added who haven't yet can't sign in to see it. The person the record already
+    has (`current_id`) is still accepted, so editing an older record keeps them. Runs on the caller's connection.
+    """
+    member = db.fetch_one(
+        "SELECT full_name, account_status FROM users WHERE id = %s AND family_id = %s", (user_id, family_id)
+    )
+    if not member:
+        raise ValidationError(not_in_family_message)
+    if member["account_status"] == ACCOUNT_STATUS_INVITED and user_id != current_id:
+        raise ValidationError(
+            f"{member['full_name']} hasn't set up their account yet. Choose someone who has, or resend their invite."
+        )
 
 
 def _generate_invite_code():

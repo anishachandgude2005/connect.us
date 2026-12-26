@@ -1,5 +1,5 @@
 """Helpers shared by the tasks the app creates itself (document renewals and maintenance visits)."""
-from config.constants import ROLE_ADMIN
+from config.constants import ACCOUNT_STATUS_ACTIVE, ROLE_ADMIN
 
 AUTO_TASK_COLUMNS = ("title", "description", "assigned_to", "priority", "due_date")
 # The column naming each kind of source record; never taken from user input.
@@ -7,15 +7,16 @@ AUTO_TASK_SOURCE_COLUMNS = ("document_id", "maintenance_id")
 
 
 def auto_task_assignee(db, family_id, preferred_user_id):
-    """The preferred user while they are in the family, otherwise the longest-standing admin."""
+    """The preferred user while they are in the family, otherwise the longest-standing admin. Only people who have
+    set up their account count: someone an admin added can't sign in to see the task yet."""
     return db.fetch_one(
         """
         SELECT id, full_name FROM users
-        WHERE family_id = %s AND (id = %s OR role = %s)
+        WHERE family_id = %s AND account_status = %s AND (id = %s OR role = %s)
         ORDER BY CASE WHEN id = %s THEN 0 ELSE 1 END, id
         LIMIT 1
         """,
-        (family_id, preferred_user_id, ROLE_ADMIN, preferred_user_id),
+        (family_id, ACCOUNT_STATUS_ACTIVE, preferred_user_id, ROLE_ADMIN, preferred_user_id),
     )
 
 

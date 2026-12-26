@@ -18,6 +18,7 @@ from config.expiry import as_date_text, days_until, format_display_date
 from config.pagination import fetch_page, search_filter
 from config.timestamps import to_utc_iso
 from config.validation import ValidationError
+from models.family_model import check_assignable_member
 from models.notification_model import create_notification
 
 # Outcomes returned with (outcome, task); routes map each one to an error response.
@@ -222,13 +223,12 @@ def _notify_assignee(db, actor, task):
 
 
 def _assignee_for(db, family_id, user, requested, current):
-    """Who the task goes to. Admins choose anyone in the family; members keep it with themselves,
-    or with whoever an admin gave it to. Returns (outcome, assignee_id)."""
+    """Who the task goes to. Admins choose anyone in the family who has set up their account; members keep it with
+    themselves, or with whoever an admin gave it to. Returns (outcome, assignee_id)."""
     if _is_admin(user):
         if not requested:
             raise ValidationError("Choose who the task is for.")
-        if not db.fetch_one("SELECT id FROM users WHERE id = %s AND family_id = %s", (requested, family_id)):
-            raise ValidationError("Choose someone from your family.")
+        check_assignable_member(db, family_id, requested, current, "Choose someone from your family.")
         return None, requested
     allowed = current if current is not None else user["id"]
     if requested not in (None, allowed):
