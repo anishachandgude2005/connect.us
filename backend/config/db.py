@@ -8,7 +8,7 @@ load_dotenv()
 
 try:
     from mysql.connector.errors import IntegrityError as MySQLIntegrityError
-except ModuleNotFoundError:
+except (ModuleNotFoundError, AttributeError):
     MySQLIntegrityError = None
 
 INTEGRITY_ERRORS = (sqlite3.IntegrityError,) + (
