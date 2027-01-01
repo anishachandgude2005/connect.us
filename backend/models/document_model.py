@@ -19,8 +19,8 @@ from config.expiry import (
 )
 from config.pagination import fetch_page, search_filter
 from config.timestamps import to_utc_iso
-from config.validation import ValidationError
 from models.auto_task_model import auto_task_assignee, save_auto_task
+from models.family_model import check_assignable_member
 
 DOCUMENT_SEARCH_COLUMNS = ("d.title", "d.notes")
 DOCUMENT_SELECT = """
@@ -122,9 +122,10 @@ def get_document(family_id, document_id):
         db.close()
 
 
-def _check_owner(db, family_id, owner_id):
-    if owner_id and not db.fetch_one("SELECT id FROM users WHERE id = %s AND family_id = %s", (owner_id, family_id)):
-        raise ValidationError("Choose a document owner from your family.")
+def _check_owner(db, family_id, owner_id, current_owner_id=None):
+    # No owner means the whole family's document.
+    if owner_id:
+        check_assignable_member(db, family_id, owner_id, current_owner_id, "Choose a document owner from your family.")
 
 
 def _sync_renewal_task(db, family_id, document):
@@ -209,9 +210,10 @@ def update_document(family_id, document_id, details):
     db = get_db()
     try:
         with db.transaction():
-            if not _fetch_document(db, family_id, document_id):
+            existing = _fetch_document(db, family_id, document_id)
+            if not existing:
                 return None
-            _check_owner(db, family_id, details["owner_id"])
+            _check_owner(db, family_id, details["owner_id"], existing["owner_id"])
             assignments = ", ".join(f"{column} = %s" for column in DOCUMENT_COLUMNS)
             db.execute(
                 f"UPDATE documents SET {assignments}, updated_at = CURRENT_TIMESTAMP WHERE id = %s AND family_id = %s",

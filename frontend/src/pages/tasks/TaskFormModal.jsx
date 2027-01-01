@@ -71,6 +71,7 @@ export default function TaskFormModal({ task, isAdmin, userId, onClose }) {
           {isAdmin && (
             <OwnerSelect
               id="task-assignee"
+              assignableOnly
               label="Assigned to"
               required
               value={form.assigned_to}
